@@ -88,6 +88,7 @@ message LoginRequest {
 
 message Terminal {
   string service_id = 1;  // Service ID for reconnecting to existing session
+  bool ai = 2;  // Opened by an AI assistant (pgl-rudesk --mcp)
 }
 
 message Auth2FA {

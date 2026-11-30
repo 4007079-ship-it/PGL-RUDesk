@@ -566,15 +566,19 @@ impl Shared {
 
 async fn connect(device: &str, password: &str) -> ResultType<Arc<Term>> {
     let lc = Arc::new(RwLock::new(LoginConfigHandler::default()));
-    lc.write().unwrap().initialize(
-        device.to_owned(),
-        ConnType::TERMINAL,
-        None,
-        false,
-        None,
-        None,
-        None,
-    );
+    {
+        let mut lc = lc.write().unwrap();
+        lc.initialize(
+            device.to_owned(),
+            ConnType::TERMINAL,
+            None,
+            false,
+            None,
+            None,
+            None,
+        );
+        lc.pgl_ai = true;
+    }
     let iface = McpInterface { lc };
     let id = iface.get_id();
     let key = crate::get_key(false).await;
