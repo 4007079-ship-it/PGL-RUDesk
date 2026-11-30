@@ -12,7 +12,7 @@ SERVER = "157.228.187.7"
 RELEASES = "https://github.com/4007079-ship-it/PGL-RUDesk/releases/tag/pgl-rudesk"
 DL = "https://github.com/4007079-ship-it/PGL-RUDesk/releases/download/pgl-rudesk/"
 
-svg = Path("/home/claude/pgl-icons/res/logo.svg").read_text(encoding="utf-8").replace("\n", "")
+svg = (HERE.parents[2] / "res" / "logo.svg").read_text(encoding="utf-8").replace("\n", "")
 fav = urllib.parse.quote(svg)
 
 
