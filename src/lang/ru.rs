@@ -818,6 +818,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Allow AI terminal access", "Разрешить доступ ИИ к терминалу"),
         ("Application mode", "Режим приложения"),
         ("Whole desktop", "Весь рабочий стол"),
-        ("app-mode-unsupported-tip", "Режим приложения доступен только при подключении к Windows"),
+        ("app-mode-unsupported-tip", "Режим приложения доступен только для компьютеров с Windows и Linux (X11)"),
     ].iter().cloned().collect();
 }
