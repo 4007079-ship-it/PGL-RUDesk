@@ -460,6 +460,11 @@ fn get_capturer_monitor(
         }
     }
 
+    #[cfg(any(windows, all(target_os = "linux", feature = "unix-file-copy-paste")))]
+    if let Some(info) = super::pgl_app::capturer(current)? {
+        return Ok(info);
+    }
+
     let mut displays = Display::all()?;
     let ndisplay = displays.len();
     if ndisplay <= current {
@@ -1389,11 +1394,19 @@ fn try_broadcast_display_changed(
         // Get display information immediately.
         crate::display_service::check_displays_changed().ok();
     }
-    if let Some(display) = check_display_changed(
-        cap.ndisplay,
-        cap.current,
-        (cap.origin.0, cap.origin.1, cap.width, cap.height),
-    ) {
+    #[cfg(any(windows, all(target_os = "linux", feature = "unix-file-copy-paste")))]
+    let app_mode = super::pgl_app::check_changed(display_idx, cap);
+    #[cfg(not(any(windows, all(target_os = "linux", feature = "unix-file-copy-paste"))))]
+    let app_mode: Option<Option<DisplayInfo>> = None;
+    let changed = match app_mode {
+        Some(changed) => changed,
+        None => check_display_changed(
+            cap.ndisplay,
+            cap.current,
+            (cap.origin.0, cap.origin.1, cap.width, cap.height),
+        ),
+    };
+    if let Some(display) = changed {
         log::info!("Display {} changed", display);
         if let Some(msg_out) =
             make_display_changed_msg(display_idx, Some(display), VideoSource::Monitor)

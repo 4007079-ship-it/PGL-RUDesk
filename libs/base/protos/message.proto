@@ -825,6 +825,18 @@ message MessageQuery {
   int32 switch_display = 1;
 }
 
+// PGL-RUDesk application mode: stream one window instead of the whole monitor.
+message AppWindow {
+  int64 id = 1;
+  string title = 2;
+}
+
+message AppWindows {
+  bool supported = 1;
+  repeated AppWindow windows = 2;
+  int64 selected = 3;
+}
+
 message Misc {
   oneof union {
     ChatMessage chat_message = 4;
@@ -868,6 +880,9 @@ message Misc {
     // is rebuilt, and held again, the next time it is shown, before any connection names it
     // by id again, so the shape just selected is always there to give.
     uint64 request_cursor_data = 39;
+    bool request_app_windows = 40;
+    AppWindows app_windows = 41;
+    int64 select_app_window = 42; // 0 = whole desktop
   }
 }
 

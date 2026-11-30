@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
+import 'package:flutter_hbb/common/widgets/pgl_app_mode.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
@@ -350,6 +351,11 @@ class FfiModel with ChangeNotifier {
       } else if (name == 'switch_display') {
         // switch display is kept for backward compatibility
         handleSwitchDisplay(evt, sessionId, peerId);
+      } else if (name == 'app_windows') {
+        final dialogManager = parent.target?.dialogManager;
+        if (dialogManager != null) {
+          showAppWindowsDialog(evt, sessionId, dialogManager);
+        }
       } else if (name == 'cursor_id') {
         updateLastCursorId(evt);
         handleCursorId(evt);

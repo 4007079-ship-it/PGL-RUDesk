@@ -79,6 +79,11 @@ pub mod portable_service;
 mod service;
 mod video_qos;
 pub mod video_service;
+#[cfg(windows)]
+mod pgl_app;
+#[cfg(all(target_os = "linux", feature = "unix-file-copy-paste"))]
+#[path = "server/pgl_app_x11.rs"]
+mod pgl_app;
 
 #[cfg(all(target_os = "windows", feature = "flutter"))]
 pub mod printer_service;

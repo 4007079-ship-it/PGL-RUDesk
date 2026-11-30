@@ -449,6 +449,22 @@ impl<T: InvokeUiSession> Session<T> {
         }
     }
 
+    pub fn request_app_windows(&self) {
+        let mut misc = Misc::new();
+        misc.set_request_app_windows(true);
+        let mut msg_out = Message::new();
+        msg_out.set_misc(misc);
+        self.send(Data::Message(msg_out));
+    }
+
+    pub fn select_app_window(&self, id: i64) {
+        let mut misc = Misc::new();
+        misc.set_select_app_window(id);
+        let mut msg_out = Message::new();
+        msg_out.set_misc(misc);
+        self.send(Data::Message(msg_out));
+    }
+
     pub fn toggle_virtual_display(&self, index: i32, on: bool) {
         let mut misc = Misc::new();
         misc.set_toggle_virtual_display(ToggleVirtualDisplay {
@@ -1768,6 +1784,7 @@ pub trait InvokeUiSession: Send + Sync + Clone + 'static + Sized + Default {
     fn on_texture(&self, display: usize, texture: *mut c_void);
     fn set_multiple_windows_session(&self, sessions: Vec<WindowsSession>);
     fn set_current_display(&self, disp_idx: i32);
+    fn on_app_windows(&self, _windows: AppWindows) {}
     #[cfg(feature = "flutter")]
     fn is_multi_ui_session(&self) -> bool;
     fn update_record_status(&self, start: bool);

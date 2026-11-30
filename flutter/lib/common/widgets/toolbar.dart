@@ -498,6 +498,16 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       ),
     );
   }
+  // PGL-RUDesk application mode
+  if (isDefaultConn &&
+      !isWeb &&
+      (pi.platform == kPeerPlatformWindows ||
+          pi.platform == kPeerPlatformLinux) &&
+      perms['keyboard'] != false) {
+    v.add(TTextMenu(
+        child: Text(translate('Application mode')),
+        onPressed: () => bind.sessionRequestAppWindows(sessionId: sessionId)));
+  }
   // paste
   if (isDefaultConn &&
       pi.platform != kPeerPlatformAndroid &&

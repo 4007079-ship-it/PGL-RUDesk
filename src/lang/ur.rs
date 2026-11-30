@@ -816,6 +816,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("api_server_connection_tip", ""),
         ("api_server_empty_tip", ""),
         ("Allow AI terminal access", ""),
+        ("Application mode", ""),
+        ("Whole desktop", ""),
+        ("app-mode-unsupported-tip", ""),
     ].iter().cloned().collect();
 }
 
