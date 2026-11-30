@@ -1,7 +1,8 @@
 name: PGL-RUDesk Rename Release Files
 
-# rustdesk-1.5.1-x86_64.exe -> PGL-RUDesk-x86_64.exe: постоянные имена,
-# чтобы прямые ссылки на сайте и в README не менялись с версией.
+# Test builds: rustdesk-1.5.1-x86_64.exe -> PGL-RUDesk-x86_64-test-2026-11-30_2222.exe.
+# Every file carries the build's start time, older test files are removed, and the
+# release notes list what the build contains, so test builds can't be mixed up.
 on:
   workflow_dispatch:
   workflow_call:
@@ -17,27 +18,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
           rel=$(gh api "repos/$REPO/releases/tags/pgl-rudesk-mcp-test" --jq .id)
+          created=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .created_at)
+          sha=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .head_sha)
+          branch=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .head_branch)
+          stamp=$(date -u -d "$created" +%Y-%m-%d_%H%M)
           gh api --paginate "repos/$REPO/releases/$rel/assets" --jq '.[] | "\(.id) \(.name)"' > assets.txt
-          ver=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' assets.txt | head -1 || true)
-          if [ -n "$ver" ]; then
-            gh api -X PATCH "repos/$REPO/releases/$rel" -f name="PGL-RUDesk $ver" --jq .name
-          fi
-          # Release notes come from pgl/RELEASE_NOTES.md of the built commit.
-          if notes=$(gh api "repos/$REPO/contents/pgl/RELEASE_NOTES.md?ref=$SHA" --jq .content 2>/dev/null | base64 -d); then
-            gh api -X PATCH "repos/$REPO/releases/$rel" -f body="$notes" --jq .name
-          fi
           while read -r id name; do
-            new="${name/#rustdesk/PGL-RUDesk}"
-            new="${new/#pgl-rudesk/PGL-RUDesk}"
-            new=$(printf '%s' "$new" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?//')
-            [ "$new" = "$name" ] && continue
-            stale=$(awk -v n="$new" '$2 == n { print $1 }' assets.txt)
-            if [ -n "$stale" ]; then
-              gh api -X DELETE "repos/$REPO/releases/assets/$stale"
+            if [[ "$name" =~ [0-9]+\.[0-9]+\.[0-9]+ ]]; then
+              new="${name/#rustdesk/PGL-RUDesk}"
+              new="${new/#pgl-rudesk/PGL-RUDesk}"
+              new=$(printf '%s' "$new" | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?//')
+              new=$(printf '%s' "$new" | sed -E "s/^(PGL-RUDesk[^.]*)\./\1-test-$stamp./")
+              gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" --jq .name
+            elif [[ "$name" != *"-test-$stamp"* ]]; then
+              gh api -X DELETE "repos/$REPO/releases/assets/$id"
+              echo "removed old $name"
             fi
-            gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" --jq .name
           done < assets.txt
+          notes=$(gh api "repos/$REPO/compare/master...$sha" --jq '.commits[].commit.message | split("\n")[0] | "- " + .')
+          body=$(printf 'Тестовая сборка %s UTC, ветка `%s`, коммит %s.\n\nВ имени каждого файла: `-test-%s`.\n\nЧто в сборке (по сравнению с master):\n%s\n' \
+            "${stamp/_/ }" "$branch" "${sha:0:7}" "$stamp" "$notes")
+          gh api -X PATCH "repos/$REPO/releases/$rel" -f name="PGL-RUDesk тест $stamp" -f body="$body" --jq .name
