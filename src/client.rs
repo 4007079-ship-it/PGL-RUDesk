@@ -2881,6 +2881,7 @@ pub struct LoginConfigHandler {
     pub enable_trusted_devices: bool,
     pub record_state: bool,
     pub record_permission: bool,
+    pub pgl_ai: bool,
 }
 
 impl Deref for LoginConfigHandler {
@@ -3876,6 +3877,10 @@ impl LoginConfigHandler {
             ConnType::TERMINAL => {
                 let mut terminal = Terminal::new();
                 terminal.service_id = self.get_option(self.get_key_terminal_service_id());
+                if self.pgl_ai {
+                    terminal.ai = true;
+                    lr.my_name = format!("[AI] {}", lr.my_name);
+                }
                 lr.set_terminal(terminal);
             }
             _ => {}

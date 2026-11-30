@@ -180,6 +180,10 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
     }
     hbb_common::init_log(false, &log_name);
+    if args.first().map(String::as_str) == Some("--mcp") {
+        crate::pgl_mcp::run();
+        return None;
+    }
 
     // linux uni (url) go here.
     #[cfg(all(target_os = "linux", feature = "flutter"))]

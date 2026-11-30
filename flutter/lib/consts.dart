@@ -116,6 +116,7 @@ const String kOptionEnableFileTransfer = "enable-file-transfer";
 const String kOptionEnableAudio = "enable-audio";
 const String kOptionEnableCamera = "enable-camera";
 const String kOptionEnableTerminal = "enable-terminal";
+const String kOptionAllowAiTerminal = "allow-ai-terminal";
 const String kOptionTerminalPersistent = "terminal-persistent";
 const String kOptionAllowTerminalClipboardWrite =
     "allow-terminal-clipboard-write";
