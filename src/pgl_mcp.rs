@@ -152,7 +152,7 @@ fn tools() -> Value {
         },
         {
             "name": "terminal_open",
-            "description": "Open a terminal on a remote device. Uses the password saved in PGL-RUDesk if `password` is omitted; without any password the remote user must click Accept. Returns a session_id, the remote platform and the shell (posix, powershell or cmd).",
+            "description": "Open a terminal on a remote device. Uses the password saved in PGL-RUDesk if `password` is omitted; without any password the remote user must click Accept. Returns a terminal id, the remote platform and the shell (posix, powershell or cmd).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -168,11 +168,11 @@ fn tools() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "session_id": { "type": "string" },
+                    "terminal": { "type": "string", "description": "Terminal id from terminal_open; may be omitted when only one terminal is open" },
                     "command": { "type": "string" },
                     "timeout_sec": { "type": "integer", "minimum": 1, "maximum": 600, "default": 60 }
                 },
-                "required": ["session_id", "command"]
+                "required": ["command"]
             }
         },
         {
@@ -181,10 +181,10 @@ fn tools() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "session_id": { "type": "string" },
+                    "terminal": { "type": "string", "description": "Terminal id from terminal_open; may be omitted when only one terminal is open" },
                     "text": { "type": "string" }
                 },
-                "required": ["session_id", "text"]
+                "required": ["text"]
             }
         },
         {
@@ -193,10 +193,10 @@ fn tools() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "session_id": { "type": "string" },
+                    "terminal": { "type": "string", "description": "Terminal id from terminal_open; may be omitted when only one terminal is open" },
                     "wait_sec": { "type": "number", "minimum": 0, "maximum": 60, "default": 1 }
                 },
-                "required": ["session_id"]
+                "required": []
             }
         },
         {
@@ -204,8 +204,8 @@ fn tools() -> Value {
             "description": "Close a terminal session.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "session_id": { "type": "string" } },
-                "required": ["session_id"]
+                "properties": { "terminal": { "type": "string", "description": "Terminal id from terminal_open; may be omitted when only one terminal is open" } },
+                "required": []
             }
         }
     ])
@@ -266,13 +266,26 @@ struct State {
 
 impl State {
     async fn get(&self, args: &Value) -> ResultType<Arc<Term>> {
-        let sid = arg_str(args, "session_id")?;
+        let sid = self.resolve(args).await?;
         self.sessions
             .lock()
             .await
-            .get(sid)
+            .get(&sid)
             .cloned()
-            .ok_or_else(|| anyhow!("Unknown session_id: {sid}. Open one with terminal_open."))
+            .ok_or_else(|| anyhow!("Unknown terminal: {sid}. Open one with terminal_open."))
+    }
+
+    async fn resolve(&self, args: &Value) -> ResultType<String> {
+        if let Ok(sid) = arg_str(args, "terminal") {
+            return Ok(sid.to_owned());
+        }
+        let sessions = self.sessions.lock().await;
+        let mut ids = sessions.keys();
+        match (ids.next(), ids.next()) {
+            (Some(sid), None) => Ok(sid.clone()),
+            (None, _) => bail!("No terminal is open. Open one with terminal_open."),
+            _ => bail!("Several terminals are open: pass `terminal`."),
+        }
     }
 
     async fn open(&self, args: &Value) -> ResultType<String> {
@@ -285,7 +298,7 @@ impl State {
         let sid = uuid::Uuid::new_v4().simple().to_string()[..8].to_owned();
         log::info!("mcp: terminal {sid} opened on {device}");
         let info = json!({
-            "session_id": sid,
+            "terminal": sid,
             "device_id": device,
             "platform": term.platform,
             "shell": term.shell.name(),
@@ -379,13 +392,13 @@ impl State {
     }
 
     async fn close(&self, args: &Value) -> ResultType<String> {
-        let sid = arg_str(args, "session_id")?;
+        let sid = self.resolve(args).await?;
         let term = self
             .sessions
             .lock()
             .await
-            .remove(sid)
-            .ok_or_else(|| anyhow!("Unknown session_id: {sid}"))?;
+            .remove(&sid)
+            .ok_or_else(|| anyhow!("Unknown terminal: {sid}"))?;
         term.close();
         log::info!("mcp: terminal {sid} on {} closed", term.device);
         Ok("closed".to_owned())
