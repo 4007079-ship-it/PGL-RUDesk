@@ -2781,10 +2781,12 @@ impl Connection {
             Some(login_request::Union::Terminal(t)) => {
                 let Terminal {
                     service_id,
+                    ai,
                     special_fields: _,
                 } = t;
                 push(b"terminal");
                 push(service_id.as_bytes());
+                push(&[*ai as u8]);
             }
             Some(login_request::Union::PortForward(pf)) => {
                 let PortForward {
@@ -2944,6 +2946,12 @@ impl Connection {
                 Some(login_request::Union::Terminal(terminal)) => {
                     if !Self::permission(keys::OPTION_ENABLE_TERMINAL, &self.control_permissions) {
                         self.send_login_error("No permission of terminal").await;
+                        sleep(1.).await;
+                        return false;
+                    }
+                    if terminal.ai && !Config::get_bool_option(keys::OPTION_ALLOW_AI_TERMINAL) {
+                        self.send_login_error("AI access is disabled on this device")
+                            .await;
                         sleep(1.).await;
                         return false;
                     }
