@@ -4,14 +4,12 @@
 use super::video_service::CapturerInfo;
 use crate::privacy_mode::INVALID_PRIVACY_MODE_CONN_ID;
 use base::message_proto::{AppWindow, AppWindows, DisplayInfo};
-use hbb_common::{anyhow::anyhow, log, ResultType};
-use scrap::{Frame, PixelBuffer, Pixfmt, TraitCapturer};
+use hbb_common::{log, ResultType};
+use scrap::{Frame, PixelBuffer, TraitCapturer, TraitPixelBuffer};
 use std::{io, sync::Mutex, time::Duration};
 use x11rb::{
     connection::Connection,
-    protocol::xproto::{
-        Atom, AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, ImageFormat, Window,
-    },
+    protocol::xproto::{Atom, AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, Window},
     rust_connection::RustConnection,
 };
 
@@ -227,17 +225,49 @@ fn current_rect() -> Option<(i32, i32, usize, usize)> {
     rect
 }
 
+/// The selected window's rectangle clipped to the display that holds its top-left
+/// corner, with that display's index.
+fn capture_rect() -> Option<((i32, i32, usize, usize), usize)> {
+    let (x, y, w, h) = current_rect()?;
+    let displays = scrap::Display::all().ok()?;
+    let idx = displays
+        .iter()
+        .position(|d| {
+            let (ox, oy) = d.origin();
+            x >= ox && y >= oy && x < ox + d.width() as i32 && y < oy + d.height() as i32
+        })
+        .unwrap_or(0);
+    let d = displays.get(idx)?;
+    let (ox, oy) = d.origin();
+    let x1 = (x + w as i32).min(ox + d.width() as i32);
+    let y1 = (y + h as i32).min(oy + d.height() as i32);
+    let (x0, y0) = (x.max(ox), y.max(oy));
+    // Encoders need even dimensions.
+    let (w, h) = ((x1 - x0) & !1, (y1 - y0) & !1);
+    if w < 2 || h < 2 {
+        return None;
+    }
+    Some(((x0, y0, w as usize, h as usize), idx))
+}
+
 pub(super) fn capturer(current: usize) -> ResultType<Option<CapturerInfo>> {
-    let Some((x, y, width, height)) = current_rect() else {
+    let Some(((x, y, width, height), idx)) = capture_rect() else {
         return Ok(None);
     };
-    let ndisplay = scrap::Display::all()?.len();
+    let mut displays = scrap::Display::all()?;
+    let ndisplay = displays.len();
+    if idx >= ndisplay {
+        return Ok(None);
+    }
+    let display = displays.remove(idx);
+    let (ox, oy) = display.origin();
     let capturer = WindowCapturer {
-        x: X::connect()?,
-        rect: (x as i16, y as i16, width as u16, height as u16),
+        inner: scrap::Capturer::new(display)?,
+        offset: ((x - ox) as usize, (y - oy) as usize),
+        size: (width, height),
         data: Vec::new(),
     };
-    log::info!("app mode capture: {width}x{height} at ({x}, {y})");
+    log::info!("app mode capture: {width}x{height} at ({x}, {y}) on display {idx}");
     Ok(Some(CapturerInfo {
         origin: (x, y),
         width,
@@ -253,7 +283,7 @@ pub(super) fn capturer(current: usize) -> ResultType<Option<CapturerInfo>> {
 /// None when app mode is off. Otherwise Some(None) while the window still matches
 /// the capture, or Some(display) to switch the controller to the window's new rectangle.
 pub(super) fn check_changed(display_idx: usize, cap: &CapturerInfo) -> Option<Option<DisplayInfo>> {
-    let (x, y, width, height) = current_rect()?;
+    let ((x, y, width, height), _) = capture_rect()?;
     if (x, y, width, height) == (cap.origin.0, cap.origin.1, cap.width, cap.height) {
         return Some(None);
     }
@@ -267,44 +297,50 @@ pub(super) fn check_changed(display_idx: usize, cap: &CapturerInfo) -> Option<Op
     Some(Some(display))
 }
 
+/// Crops the window out of the regular (MIT-SHM) display capture, which is much
+/// faster than GetImage and reports unchanged frames as WouldBlock.
 struct WindowCapturer {
-    x: X,
-    rect: (i16, i16, u16, u16),
+    inner: scrap::Capturer,
+    offset: (usize, usize),
+    size: (usize, usize),
     data: Vec<u8>,
 }
 
-impl WindowCapturer {
-    fn grab(&mut self) -> ResultType<()> {
-        let (x, y, w, h) = self.rect;
-        let reply = self
-            .x
-            .conn
-            .get_image(ImageFormat::Z_PIXMAP, self.x.root, x, y, w, h, !0)?
-            .reply()?;
-        let expected = w as usize * h as usize * 4;
-        if reply.data.len() != expected {
-            return Err(anyhow!(
-                "unsupported image format: depth {}, {} bytes for {w}x{h}",
-                reply.depth,
-                reply.data.len()
-            ));
-        }
-        self.data = reply.data;
-        Ok(())
-    }
-}
-
 impl TraitCapturer for WindowCapturer {
-    fn frame<'a>(&'a mut self, _timeout: Duration) -> io::Result<Frame<'a>> {
-        self.grab()
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
-        let (_, _, w, h) = self.rect;
-        Ok(Frame::PixelBuffer(PixelBuffer::new(
-            &self.data,
-            Pixfmt::BGRA,
-            w as _,
-            h as _,
-        )))
+    fn frame<'a>(&'a mut self, timeout: Duration) -> io::Result<Frame<'a>> {
+        let Self {
+            inner,
+            offset: (dx, dy),
+            size: (w, h),
+            data,
+        } = self;
+        let (dx, dy, w, h) = (*dx, *dy, *w, *h);
+        let pixfmt = match inner.frame(timeout)? {
+            Frame::PixelBuffer(pb) => {
+                let stride = pb.stride().first().copied().unwrap_or(pb.width() * 4);
+                let src = pb.data();
+                let row = w * 4;
+                if (dy + h - 1) * stride + (dx * 4) + row > src.len() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::Other,
+                        "window is outside the captured display",
+                    ));
+                }
+                data.resize(row * h, 0);
+                for (i, dst) in data.chunks_exact_mut(row).enumerate() {
+                    let s = (dy + i) * stride + dx * 4;
+                    dst.copy_from_slice(&src[s..s + row]);
+                }
+                pb.pixfmt()
+            }
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::Other,
+                    "unexpected texture frame",
+                ))
+            }
+        };
+        Ok(Frame::PixelBuffer(PixelBuffer::new(data, pixfmt, w, h)))
     }
 
     #[cfg(feature = "vram")]
