@@ -1406,6 +1406,17 @@ class RustdeskImpl {
     return Future.value();
   }
 
+  // Application mode is not available in the web client.
+  Future<void> sessionRequestAppWindows(
+      {required UuidValue sessionId, dynamic hint}) {
+    return Future.value();
+  }
+
+  Future<void> sessionSelectAppWindow(
+      {required UuidValue sessionId, required int id, dynamic hint}) {
+    return Future.value();
+  }
+
   Future<void> sessionToggleVirtualDisplay(
       {required UuidValue sessionId,
       required int index,

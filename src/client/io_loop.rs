@@ -2282,6 +2282,9 @@ impl<T: InvokeUiSession> Remote<T> {
                     Some(misc::Union::FollowCurrentDisplay(d_idx)) => {
                         self.handler.set_current_display(d_idx);
                     }
+                    Some(misc::Union::AppWindows(windows)) => {
+                        self.handler.on_app_windows(windows);
+                    }
                     _ => {}
                 },
                 Some(message::Union::TestDelay(t)) => {

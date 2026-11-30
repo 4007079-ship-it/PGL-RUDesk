@@ -3911,6 +3911,30 @@ impl Connection {
                             self.toggle_privacy_mode(t).await;
                         }
                     }
+                    Some(misc::Union::RequestAppWindows(_)) => {
+                        #[cfg(windows)]
+                        let windows = if self.keyboard && !self.view_camera {
+                            super::pgl_app::list()
+                        } else {
+                            AppWindows::default()
+                        };
+                        #[cfg(not(windows))]
+                        let windows = AppWindows::default();
+                        let mut misc = Misc::new();
+                        misc.set_app_windows(windows);
+                        let mut msg_out = Message::new();
+                        msg_out.set_misc(misc);
+                        self.send(msg_out).await;
+                    }
+                    #[cfg(windows)]
+                    Some(misc::Union::SelectAppWindow(id)) => {
+                        if self.keyboard
+                            && !self.view_camera
+                            && super::pgl_app::select(self.inner.id(), id)
+                        {
+                            self.refresh_video_display(None);
+                        }
+                    }
                     Some(misc::Union::ChatMessage(c)) => {
                         self.send_to_cm(ipc::Data::ChatMessage { text: c.text });
                         self.chat_unanswered = true;
@@ -5309,6 +5333,8 @@ impl Connection {
         // We can add a (Vec<conn_id>, input device) to avoid this.
         // But it's not necessary now and we have to consider two audio services(client, server).
         crate::audio_service::set_voice_call_input_device(None, true);
+        #[cfg(windows)]
+        super::pgl_app::on_conn_closed(self.inner.id());
         log::info!("#{} Connection closed: {}", self.inner.id(), reason);
         if lock
             && self.lock_after_session_end

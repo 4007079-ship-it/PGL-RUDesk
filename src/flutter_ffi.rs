@@ -2130,6 +2130,18 @@ pub fn session_on_waiting_for_image_dialog_show(session_id: SessionID) {
     super::flutter::session_on_waiting_for_image_dialog_show(session_id);
 }
 
+pub fn session_request_app_windows(session_id: SessionID) {
+    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+        session.request_app_windows();
+    }
+}
+
+pub fn session_select_app_window(session_id: SessionID, id: i64) {
+    if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+        session.select_app_window(id);
+    }
+}
+
 pub fn session_toggle_virtual_display(session_id: SessionID, index: i32, on: bool) {
     if let Some(session) = sessions::get_session_by_session_id(&session_id) {
         session.toggle_virtual_display(index, on);

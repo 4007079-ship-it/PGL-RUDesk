@@ -990,6 +990,23 @@ impl InvokeUiSession for FlutterHandler {
         );
     }
 
+    fn on_app_windows(&self, windows: AppWindows) {
+        let list: Vec<_> = windows
+            .windows
+            .iter()
+            .map(|w| serde_json::json!({ "id": w.id.to_string(), "title": w.title }))
+            .collect();
+        self.push_event(
+            "app_windows",
+            &[
+                ("supported", windows.supported.to_string()),
+                ("selected", windows.selected.to_string()),
+                ("windows", serde_json::Value::Array(list).to_string()),
+            ],
+            &[],
+        );
+    }
+
     fn on_connected(&self, _conn_type: ConnType) {}
 
     fn msgbox(&self, msgtype: &str, title: &str, text: &str, link: &str, retry: bool) {
