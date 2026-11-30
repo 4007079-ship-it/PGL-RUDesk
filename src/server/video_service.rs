@@ -460,7 +460,7 @@ fn get_capturer_monitor(
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, all(target_os = "linux", feature = "unix-file-copy-paste")))]
     if let Some(info) = super::pgl_app::capturer(current)? {
         return Ok(info);
     }
@@ -1394,9 +1394,9 @@ fn try_broadcast_display_changed(
         // Get display information immediately.
         crate::display_service::check_displays_changed().ok();
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, all(target_os = "linux", feature = "unix-file-copy-paste")))]
     let app_mode = super::pgl_app::check_changed(display_idx, cap);
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, all(target_os = "linux", feature = "unix-file-copy-paste"))))]
     let app_mode: Option<Option<DisplayInfo>> = None;
     let changed = match app_mode {
         Some(changed) => changed,
