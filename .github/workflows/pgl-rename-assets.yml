@@ -20,7 +20,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          rel=$(gh api "repos/$REPO/releases/tags/pgl-rudesk" --jq .id)
+          rel=$(gh api "repos/$REPO/releases/tags/pgl-rudesk-mcp-test" --jq .id)
           gh api --paginate "repos/$REPO/releases/$rel/assets" --jq '.[] | "\(.id) \(.name)"' > assets.txt
           ver=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' assets.txt | head -1 || true)
           if [ -n "$ver" ]; then
