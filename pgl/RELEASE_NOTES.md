@@ -1,4 +1,9 @@
-## Что нового — 30 ноября 2026
+## Что нового — 4 декабря 2026
+
+- **Вход в кабинет больше не ломает подключение.** Раньше после входа любое подключение падало с ошибкой «Failed to secure tcp: deadline has elapsed». Теперь подключение работает и с входом, и без него.
+- **Mac на Apple M1–M4 снова обновляется.** GitHub перестал выдавать машины с macOS 14, на которых шла эта сборка, поэтому версия для Apple M застряла на октябрьской. Теперь она собирается на macOS 15 и получает все новые функции, включая режим приложения и доступ ИИ.
+
+## 30 ноября 2026
 
 ### Режим приложения
 Подключайтесь не ко всему рабочему столу, а к окну одной программы.
@@ -21,7 +26,6 @@
 - На [pgl-rudesk.ddns.info](https://pgl-rudesk.ddns.info/) для macOS теперь отдельные кнопки: **Apple M1–M4** и **Intel**, плюс подсказка, как узнать процессор.
 
 ### Известные ограничения
-- Mac на Apple M (aarch64): сборка временно не выходит, в релизе версия от 27 октября. Mac на Intel обновлён.
 - Режим приложения: диалоги программы за пределами её окна не видны. Если к компьютеру подключены несколько человек, режим у всех общий.
 - На Linux с Wayland режим приложения недоступен, нужен X11.
 
@@ -33,6 +37,6 @@
 | Linux (Ubuntu / Debian) | [PGL-RUDesk-x86_64.deb](https://github.com/4007079-ship-it/PGL-RUDesk/releases/download/pgl-rudesk/PGL-RUDesk-x86_64.deb) |
 | Linux (Fedora / RHEL) | [PGL-RUDesk.x86_64.rpm](https://github.com/4007079-ship-it/PGL-RUDesk/releases/download/pgl-rudesk/PGL-RUDesk.x86_64.rpm) |
 | macOS (Intel) | [PGL-RUDesk-x86_64.dmg](https://github.com/4007079-ship-it/PGL-RUDesk/releases/download/pgl-rudesk/PGL-RUDesk-x86_64.dmg) |
-| macOS (Apple M1–M4) | [PGL-RUDesk-aarch64.dmg](https://github.com/4007079-ship-it/PGL-RUDesk/releases/download/pgl-rudesk/PGL-RUDesk-aarch64.dmg) (версия от 27 октября) |
+| macOS (Apple M1–M4) | [PGL-RUDesk-aarch64.dmg](https://github.com/4007079-ship-it/PGL-RUDesk/releases/download/pgl-rudesk/PGL-RUDesk-aarch64.dmg) |
 
 Остальные файлы (ARM, .rpm, AppImage, Flatpak) — ниже в списке.
