@@ -388,6 +388,11 @@ impl Client {
         debug_assert!(peer == interface.get_id());
         interface.update_direct(None);
         interface.update_received(false);
+        // PGL-RUDesk runs the open-source hbbs. It ignores the console token, and a token makes
+        // the client wait for a key exchange that this hbbs never starts, so every connection
+        // from a signed-in client timed out ("Failed to secure tcp: deadline has elapsed").
+        let _ = token;
+        let token = "";
         match Self::_start(peer, key, token, conn_type, interface.clone()).await {
             Err(err) => {
                 let err_str = err.to_string();
