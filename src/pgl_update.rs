@@ -1,6 +1,8 @@
 // PGL-RUDesk: silent updates from the project's GitHub release (Windows installer/MSI, Linux .deb).
 // Turned on and off by the "allow-auto-update" option.
 use base::config::keys;
+#[cfg(target_os = "linux")]
+use hbb_common::tokio;
 use hbb_common::{bail, config::Config, log, ResultType};
 use sha2::{Digest, Sha256};
 use std::{

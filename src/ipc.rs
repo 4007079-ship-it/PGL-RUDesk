@@ -407,7 +407,7 @@ pub enum Data {
     #[cfg(windows)]
     SyncWinCpuUsage(Option<f64>),
     FileTransferLog((String, String)),
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     ControlledSessionCount(usize),
     CmErr(String),
     // CM-side file reading responses (Windows only)
@@ -1116,7 +1116,7 @@ async fn handle(data: Data, stream: &mut Connection) {
                     .await
             );
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         Data::ControlledSessionCount(_) => {
             allow_err!(
                 stream
