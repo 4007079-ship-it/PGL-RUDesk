@@ -2469,6 +2469,7 @@ pub fn apply_pgl_branding() {
     s.insert("custom-rendezvous-server".to_owned(), "157.228.187.7".to_owned());
     s.insert("key".to_owned(), "CClcO0EUUWXSZa23Svb6wND2A6MOVjudEpohFXpJ4pw=".to_owned());
     s.insert("direct-server".to_owned(), "Y".to_owned());
+    s.insert("allow-auto-update".to_owned(), "Y".to_owned());
     drop(s);
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = "157.228.187.7".to_owned();
     // тёмная тема по умолчанию (пользователь может переключить)
