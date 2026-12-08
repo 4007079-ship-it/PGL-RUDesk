@@ -92,6 +92,9 @@ fn install_android_deps() {
 
 fn main() {
     hbb_common::gen_version();
+    if let Ok(t) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        println!("cargo:rustc-env=PGL_BUILD_TIME={}", t.as_secs());
+    }
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();
