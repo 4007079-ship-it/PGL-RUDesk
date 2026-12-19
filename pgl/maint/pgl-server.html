@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сервер — PGL-RUDesk</title>
+<style>
+  :root { --bg:#0f0f12; --panel:#18191e; --card:#202128; --line:#2c2d35; --text:#ececef; --muted:#9a9ba3;
+    --pink:#f64af6; --ok:#32bea6; --warn:#f0b429; --err:#ff6b81; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { height:50px; display:flex; align-items:center; gap:14px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header b { font-size:16px; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--pink); }
+  header .clock { margin-left:auto; color:var(--muted); font-size:13px; }
+  main { padding:20px; max-width:1100px; margin:0 auto; display:grid; gap:16px; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .box h3 { margin:0 0 12px; font-size:15px; }
+  .chips { display:flex; flex-wrap:wrap; gap:10px; }
+  .chip { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 14px; }
+  .chip span { color:var(--muted); margin-right:6px; }
+  .svc { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #222329; }
+  .svc:last-child { border-bottom:0; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--err); }
+  .svc .note { margin-left:auto; color:var(--muted); font-size:12px; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:10px 0; }
+  .hint { color:var(--muted); font-size:13px; }
+  .switch { position:relative; width:42px; height:24px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .switch i { position:absolute; inset:0; background:#33343d; border-radius:12px; cursor:pointer; transition:.2s; }
+  .switch i:before { content:""; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+  .switch input:checked + i { background:var(--pink); }
+  .switch input:checked + i:before { transform:translateX(18px); }
+  input[type=time] { height:34px; border-radius:8px; border:1px solid var(--line); background:#121317; color:var(--text); padding:0 10px; color-scheme:dark; }
+  input[type=checkbox] { accent-color:var(--pink); }
+  .days label { display:inline-flex; align-items:center; gap:4px; margin-right:10px; cursor:pointer; }
+  button { height:36px; padding:0 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; font:inherit; }
+  button:hover { border-color:var(--pink); }
+  button.primary { background:var(--pink); border-color:var(--pink); color:#fff; font-weight:600; }
+  button.danger { border-color:var(--err); color:var(--err); }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { font-size:13px; min-height:20px; }
+  .msg.ok { color:var(--ok); } .msg.err { color:var(--err); }
+  .ev { display:grid; grid-template-columns:140px 1fr; gap:10px; padding:6px 0; border-bottom:1px solid #222329; font-size:13px; }
+  .ev:last-child { border-bottom:0; }
+  .ev time { color:var(--muted); }
+  .ev.warn div { color:var(--warn); } .ev.error div { color:var(--err); }
+  .empty { color:var(--muted); }
+  .deny { max-width:420px; margin:80px auto; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:30px; }
+  .deny a { color:var(--pink); }
+</style>
+</head>
+<body>
+<header>
+  <a href="./">← Панель</a>
+  <b>Сервер</b>
+  <span class="clock" id="clock"></span>
+</header>
+<main id="main">
+  <div class="box">
+    <h3>Состояние</h3>
+    <div class="chips" id="chips"></div>
+    <div id="svcs" style="margin-top:12px"></div>
+    <div class="hint" id="checked"></div>
+  </div>
+
+  <div class="box">
+    <h3>Автоматика</h3>
+    <div class="row">
+      <label class="switch"><input type="checkbox" id="watchdog"><i></i></label>
+      <b>Автоперезапуск при сбое</b>
+    </div>
+    <div class="hint">Раз в минуту проверяются все службы. Если служба не отвечает 3 минуты подряд, она перезапускается.
+      Если ID-сервер или ретранслятор не поднимается и после 3 перезапусков за час, сервер перезагружается
+      (не чаще раза в 6 часов).</div>
+
+    <div class="row" style="margin-top:18px">
+      <label class="switch"><input type="checkbox" id="rbOn"><i></i></label>
+      <b>Плановая перезагрузка</b>
+      <input type="time" id="rbTime" step="60">
+      <span class="hint" id="tz"></span>
+    </div>
+    <div class="row days" id="days"></div>
+    <div class="hint" id="next"></div>
+    <div class="row">
+      <button class="primary" id="save">Сохранить</button>
+      <span class="msg" id="saveMsg"></span>
+    </div>
+  </div>
+
+  <div class="box">
+    <h3>Вручную</h3>
+    <div class="row">
+      <button id="btnRestart">Перезапустить службы</button>
+      <button class="danger" id="btnReboot">Перезагрузить сервер</button>
+      <span class="msg" id="actMsg"></span>
+    </div>
+    <div class="hint">Команда выполнится в течение минуты. Во время перезапуска текущие подключения оборвутся
+      и клиенты переподключатся сами.</div>
+  </div>
+
+  <div class="box">
+    <h3>Журнал</h3>
+    <div id="events"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var token = ''; try { token = localStorage.getItem('access_token') || ''; } catch (e) {}
+  var DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+  var loaded = false;
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function gb(n) { return (n / 1073741824).toFixed(1) + ' ГБ'; }
+  function mb(n) { return Math.round(n / 1048576) + ' МБ'; }
+  function dur(s) {
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return (d ? d + ' д ' : '') + (h ? h + ' ч ' : '') + m + ' мин';
+  }
+  function fmt(t) {
+    var d = new Date(t * 1000), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function deny() {
+    $('main').innerHTML = '<div class="deny"><h2>Только для администратора</h2>' +
+      '<p>Войдите в панель управления под учётной записью администратора.</p><p><a href="./#/login">Войти</a></p></div>';
+  }
+  function api(method, path, body) {
+    return fetch('/api/pgl/maint/' + path, {
+      method: method, headers: { 'api-token': token, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+
+  DAYS.forEach(function (n, i) {
+    $('days').insertAdjacentHTML('beforeend', '<label><input type="checkbox" value="' + (i + 1) + '"> ' + n + '</label>');
+  });
+
+  function render(d) {
+    $('clock').textContent = d.server_time ? 'Время сервера: ' + d.server_time + ' ' + (d.tz || '') : '';
+    $('tz').textContent = d.tz ? 'по времени сервера (' + d.tz + ')' : 'по времени сервера';
+    if (d.checked) {
+      $('chips').innerHTML =
+        '<div class="chip"><span>Работает</span>' + dur(d.uptime) + '</div>' +
+        '<div class="chip"><span>Нагрузка</span>' + d.load[0] + ' / ' + d.cpus + ' ядро</div>' +
+        '<div class="chip"><span>Память свободна</span>' + mb(d.mem_avail) + ' из ' + mb(d.mem_total) + '</div>' +
+        '<div class="chip"><span>Диск свободен</span>' + gb(d.disk_free) + ' из ' + gb(d.disk_total) + '</div>';
+      $('svcs').innerHTML = (d.services || []).map(function (s) {
+        var note = s.ok ? 'работает' : (s.active ? 'не отвечает' : 'остановлена');
+        if (s.restarts_hour) note += ' · перезапусков за час: ' + s.restarts_hour;
+        return '<div class="svc"><span class="dot ' + (s.ok ? 'ok' : 'bad') + '"></span>' + esc(s.title) +
+          '<span class="note">' + note + '</span></div>';
+      }).join('');
+      var age = d.now - d.checked;
+      $('checked').textContent = 'Проверено ' + (age < 90 ? 'только что' : Math.round(age / 60) + ' мин назад') +
+        (age > 180 ? ' — служба проверки не отвечает' : '');
+    } else {
+      $('svcs').innerHTML = '<div class="empty">Первая проверка ещё не прошла, подождите минуту.</div>';
+    }
+    if (!loaded) {
+      var c = d.config;
+      $('watchdog').checked = !!c.watchdog;
+      $('rbOn').checked = !!c.reboot.enabled;
+      $('rbTime').value = c.reboot.time;
+      Array.prototype.forEach.call($('days').querySelectorAll('input'), function (el) {
+        el.checked = c.reboot.days.indexOf(+el.value) >= 0;
+      });
+      loaded = true;
+    }
+    $('next').textContent = d.config.reboot.enabled && d.next_reboot ? 'Следующая перезагрузка: ' + d.next_reboot : '';
+    $('events').innerHTML = (d.events || []).length ? d.events.map(function (e) {
+      return '<div class="ev ' + esc(e.level) + '"><time>' + fmt(e.t) + '</time><div>' + esc(e.text) + '</div></div>';
+    }).join('') : '<div class="empty">Событий пока нет.</div>';
+    var p = d.pending;
+    $('actMsg').textContent = p ? (p.action === 'reboot' ? 'Сервер перезагрузится в течение минуты…' : 'Службы перезапустятся в течение минуты…') : $('actMsg').textContent;
+  }
+
+  function load() {
+    if (!token) return deny();
+    api('GET', 'status').then(function (r) {
+      if (r._status === 403) return deny();
+      if (r.code === 0) render(r.data);
+    }).catch(function () {});
+  }
+
+  $('save').onclick = function () {
+    var days = Array.prototype.filter.call($('days').querySelectorAll('input'), function (el) { return el.checked; })
+      .map(function (el) { return +el.value; });
+    var cfg = { watchdog: $('watchdog').checked, reboot: { enabled: $('rbOn').checked, time: $('rbTime').value || '04:30', days: days } };
+    if (cfg.reboot.enabled && !days.length) { $('saveMsg').className = 'msg err'; $('saveMsg').textContent = 'Выберите хотя бы один день'; return; }
+    api('POST', 'config', cfg).then(function (r) {
+      $('saveMsg').className = 'msg ' + (r.code === 0 ? 'ok' : 'err');
+      $('saveMsg').textContent = r.code === 0 ? 'Сохранено, применится в течение минуты' : (r.message || 'Ошибка');
+      load();
+    });
+  };
+  function act(action, text) {
+    if (!confirm(text)) return;
+    api('POST', 'action', { action: action }).then(function (r) {
+      $('actMsg').className = 'msg ' + (r.code === 0 ? 'ok' : 'err');
+      $('actMsg').textContent = r.code === 0 ? (action === 'reboot' ? 'Сервер перезагрузится в течение минуты…' : 'Службы перезапустятся в течение минуты…') : (r.message || 'Ошибка');
+    });
+  }
+  $('btnRestart').onclick = function () { act('restart', 'Перезапустить все службы PGL-RUDesk? Текущие подключения оборвутся.'); };
+  $('btnReboot').onclick = function () { act('reboot', 'Перезагрузить сервер? Он будет недоступен 1–2 минуты.'); };
+
+  load();
+  setInterval(load, 15000);
+})();
+</script>
+</body>
+</html>
