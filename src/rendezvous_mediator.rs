@@ -288,6 +288,7 @@ impl RendezvousMediator {
             crate::pgl_update::start();
         }
         check_zombie();
+        crate::pgl_failover::start();
         let server = new_server();
         if config::option2bool("stop-service", &Config::get_option("stop-service")) {
             crate::test_rendezvous_server();
