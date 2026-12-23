@@ -17,6 +17,7 @@ mod client;
 mod lan;
 #[cfg(not(any(target_os = "ios")))]
 mod rendezvous_mediator;
+#[cfg(not(target_os = "ios"))]
 mod pgl_failover;
 #[cfg(not(any(target_os = "ios")))]
 pub use self::rendezvous_mediator::*;
