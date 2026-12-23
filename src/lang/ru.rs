@@ -819,5 +819,11 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Application mode", "Режим приложения"),
         ("Whole desktop", "Весь рабочий стол"),
         ("app-mode-unsupported-tip", "Режим приложения доступен только для компьютеров с Windows и Linux (X11)"),
+        ("Check for updates", "Проверить обновления"),
+        ("pgl-update-checking", "Проверка обновлений..."),
+        ("pgl-update-latest", "Установлена последняя версия"),
+        ("pgl-update-installing", "Найдена новая версия. Она установится в течение пары минут, когда к компьютеру никто не будет подключён, и программа перезапустится сама."),
+        ("pgl-update-downloading", "Найдена новая версия, идёт скачивание. Откройте скачанный файл, чтобы установить её."),
+        ("pgl-update-failed", "Не удалось проверить обновления. Проверьте подключение к интернету."),
     ].iter().cloned().collect();
 }

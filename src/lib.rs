@@ -56,6 +56,8 @@ mod port_forward;
 mod pgl_mcp;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod pgl_update;
+#[cfg(not(target_os = "ios"))]
+mod pgl_update_ui;
 mod port_forward_mux;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
