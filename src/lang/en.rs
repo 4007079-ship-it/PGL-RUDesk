@@ -291,5 +291,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("api_server_connection_tip", "Your custom server uses unencrypted HTTP. Contact your administrator to enable HTTPS."),
         ("api_server_empty_tip", "With API Server empty, your custom server defaults to HTTP. Contact your administrator to enable HTTPS."),
         ("app-mode-unsupported-tip", "Application mode is available only for Windows and Linux (X11) computers"),
+        ("pgl-update-checking", "Checking for updates..."),
+        ("pgl-update-latest", "You have the latest version"),
+        ("pgl-update-installing", "A new version is available. It will be installed within a couple of minutes, once no one is connected, and the program will restart by itself."),
+        ("pgl-update-downloading", "A new version is available and is being downloaded. Open the downloaded file to install it."),
+        ("pgl-update-failed", "Could not check for updates. Check the internet connection."),
     ].iter().cloned().collect();
 }

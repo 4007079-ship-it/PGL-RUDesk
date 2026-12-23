@@ -23,6 +23,7 @@ import '../widgets/dialog.dart';
 import 'home_page.dart';
 import 'mobile_keyboard_shortcuts_page.dart';
 import 'scan_page.dart';
+import '../../common/widgets/pgl_update.dart';
 
 class SettingsPage extends StatefulWidget implements PageShape {
   @override
@@ -1063,6 +1064,14 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                   child: Text(_buildDate),
                 ),
                 leading: Icon(Icons.query_builder)),
+            if (isAndroid)
+              SettingsTile(
+                  onPressed: (context) async {
+                    showToast(translate('pgl-update-checking'));
+                    showToast(await pglCheckUpdate());
+                  },
+                  title: Text(translate('Check for updates')),
+                  leading: Icon(Icons.system_update)),
             if (isAndroid)
               SettingsTile(
                   onPressed: (context) => onCopyFingerprint(_fingerprint),

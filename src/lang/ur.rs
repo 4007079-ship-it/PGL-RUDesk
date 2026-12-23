@@ -819,6 +819,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Application mode", ""),
         ("Whole desktop", ""),
         ("app-mode-unsupported-tip", ""),
+        ("Check for updates", ""),
+        ("pgl-update-checking", ""),
+        ("pgl-update-latest", ""),
+        ("pgl-update-installing", ""),
+        ("pgl-update-downloading", ""),
+        ("pgl-update-failed", ""),
     ].iter().cloned().collect();
 }
 

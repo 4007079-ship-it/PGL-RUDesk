@@ -1581,6 +1581,10 @@ class RustdeskImpl {
     throw UnimplementedError("mainIsInstalled");
   }
 
+  Future<String> mainPglCheckUpdate({dynamic hint}) {
+    return Future.value('{"ok":false,"error":"unsupported"}');
+  }
+
   void mainInitInputSource({dynamic hint}) {
     throw UnimplementedError("mainIsInstalled");
   }

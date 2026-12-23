@@ -2369,6 +2369,13 @@ pub fn main_is_installed() -> SyncReturn<bool> {
     SyncReturn(is_installed())
 }
 
+pub fn main_pgl_check_update() -> String {
+    #[cfg(not(target_os = "ios"))]
+    return crate::pgl_update_ui::check();
+    #[cfg(target_os = "ios")]
+    return String::new();
+}
+
 pub fn main_init_input_source() -> SyncReturn<()> {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     crate::keyboard::input_source::init_input_source();
