@@ -21,6 +21,10 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(30 * 60);
 // asset updated within this window after the build time is taken to be this build.
 const OWN_BUILD_WINDOW_SECS: i64 = 12 * 3600;
 const STATE_FILE: &str = "pgl_update_digest";
+// Set by the "Check for updates" button; a new value makes the updater check at once.
+const REQUEST_OPTION: &str = "pgl-update-now";
+const REQUEST_POLL: Duration = Duration::from_secs(15);
+const BUSY_POLL: Duration = Duration::from_secs(60);
 const DOWNLOAD_DIR: &str = "pgl_update";
 
 #[derive(serde::Deserialize)]
@@ -44,16 +48,23 @@ pub fn start() {
             .name("pgl-update".into())
             .spawn(|| {
                 std::thread::sleep(FIRST_CHECK_DELAY);
+                let mut requested = Config::get_option(REQUEST_OPTION);
+                let mut forced = false;
                 loop {
-                    let wait = match check() {
-                        Ok(true) => CHECK_INTERVAL,
+                    let wait = match check(forced) {
+                        Ok(true) => {
+                            forced = false;
+                            CHECK_INTERVAL
+                        }
+                        Ok(false) if forced => BUSY_POLL,
                         Ok(false) => RETRY_INTERVAL,
                         Err(e) => {
                             log::warn!("pgl-update: {}", e);
+                            forced = false;
                             RETRY_INTERVAL
                         }
                     };
-                    std::thread::sleep(wait);
+                    forced |= wait_for_request(wait, &mut requested);
                 }
             });
         if let Err(e) = spawned {
@@ -62,9 +73,28 @@ pub fn start() {
     });
 }
 
+/// Sleeps for `wait`, returning early with true when the button was pressed.
+fn wait_for_request(wait: Duration, last: &mut String) -> bool {
+    let mut slept = Duration::ZERO;
+    while slept < wait {
+        std::thread::sleep(REQUEST_POLL);
+        slept += REQUEST_POLL;
+        let value = Config::get_option(REQUEST_OPTION);
+        if value != *last {
+            *last = value;
+            if !last.is_empty() {
+                log::info!("pgl-update: check requested from the settings");
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Ok(false): an update is waiting for the active sessions to end.
-fn check() -> ResultType<bool> {
-    if !Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE) {
+/// `forced`: the user asked for it, so the auto-update switch does not apply.
+fn check(forced: bool) -> ResultType<bool> {
+    if !forced && !Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE) {
         return Ok(true);
     }
     let Some(name) = asset_name() else {

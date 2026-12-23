@@ -17,6 +17,8 @@ mod client;
 mod lan;
 #[cfg(not(any(target_os = "ios")))]
 mod rendezvous_mediator;
+#[cfg(not(target_os = "ios"))]
+mod pgl_failover;
 #[cfg(not(any(target_os = "ios")))]
 pub use self::rendezvous_mediator::*;
 /// cbindgen:ignore
@@ -55,6 +57,8 @@ mod port_forward;
 mod pgl_mcp;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod pgl_update;
+#[cfg(not(target_os = "ios"))]
+mod pgl_update_ui;
 mod port_forward_mux;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
