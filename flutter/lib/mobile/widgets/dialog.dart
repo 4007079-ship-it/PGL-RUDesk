@@ -191,6 +191,28 @@ void showServerSettingsWithValue(
                   ),
                   SizedBox(height: 8),
                   buildField('Key', keyCtrl, ''),
+                  FutureBuilder<String>(
+                    future: bind.mainPglServerStatus(),
+                    builder: (context, snapshot) {
+                      final backup = () {
+                        try {
+                          return jsonDecode(snapshot.data ?? '')['backup'] as String;
+                        } catch (_) {
+                          return '';
+                        }
+                      }();
+                      if (backup.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: EdgeInsetsDirectional.only(
+                            top: 8,
+                            start: isDesktop || isWeb ? labelWidth + labelSpacing : 0),
+                        child: Text(
+                          translate('pgl-backup-server-tip').replaceAll('{}', backup),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      );
+                    },
+                  ),
                   if (isInProgress)
                     Padding(
                       padding: EdgeInsets.only(top: 8),

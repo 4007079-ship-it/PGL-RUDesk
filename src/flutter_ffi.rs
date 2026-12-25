@@ -2369,6 +2369,13 @@ pub fn main_is_installed() -> SyncReturn<bool> {
     SyncReturn(is_installed())
 }
 
+pub fn main_pgl_server_status() -> String {
+    #[cfg(not(target_os = "ios"))]
+    return crate::pgl_failover::status();
+    #[cfg(target_os = "ios")]
+    return String::new();
+}
+
 pub fn main_pgl_check_update() -> String {
     #[cfg(not(target_os = "ios"))]
     return crate::pgl_update_ui::check();

@@ -35,6 +35,7 @@ class OnlineStatusWidget extends StatefulWidget {
 class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
   final _svcStopped = Get.find<RxBool>(tag: 'stop-service');
   final _svcIsUsingPublicServer = true.obs;
+  final _pglServer = ''.obs;
   Timer? _updateTimer;
 
   double get em => 14.0;
@@ -162,9 +163,20 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
               ? translate("connecting_status")
               : stateGlobal.svcStatus.value == SvcStatus.notReady
                   ? translate("not_ready_status")
-                  : translate('Ready'),
+                  : translate('Ready') + _pglServerSuffix(),
       style: TextStyle(fontSize: em),
     );
+  }
+
+  String _pglServerSuffix() {
+    switch (_pglServer.value) {
+      case 'main':
+        return ' · ${translate('pgl-server-main')}';
+      case 'backup':
+        return ' · ${translate('pgl-server-backup')}';
+      default:
+        return '';
+    }
   }
 
   updateStatus() async {
@@ -181,6 +193,10 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
       stateGlobal.svcStatus.value = SvcStatus.notReady;
     }
     _svcIsUsingPublicServer.value = await bind.mainIsUsingPublicServer();
+    try {
+      final pgl = jsonDecode(await bind.mainPglServerStatus());
+      _pglServer.value = pgl['active'] as String;
+    } catch (_) {}
     try {
       stateGlobal.videoConnCount.value = status['video_conn_count'] as int;
     } catch (_) {}
