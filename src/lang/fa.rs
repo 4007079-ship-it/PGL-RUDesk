@@ -823,5 +823,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("pgl-update-installing", ""),
         ("pgl-update-downloading", ""),
         ("pgl-update-failed", ""),
+        ("pgl-server-main", ""),
+        ("pgl-server-backup", ""),
+        ("pgl-backup-server-tip", ""),
     ].iter().cloned().collect();
 }

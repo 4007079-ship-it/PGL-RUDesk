@@ -296,5 +296,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("pgl-update-installing", "A new version is available. It will be installed within a couple of minutes, once no one is connected, and the program will restart by itself."),
         ("pgl-update-downloading", "A new version is available and is being downloaded. Open the downloaded file to install it."),
         ("pgl-update-failed", "Could not check for updates. Check the internet connection."),
+        ("pgl-server-main", "main server"),
+        ("pgl-server-backup", "backup server"),
+        ("pgl-backup-server-tip", "Backup server: {}. The program switches to it by itself when the main server does not answer, and back when the main server is up again. Entering another ID server above turns this off."),
     ].iter().cloned().collect();
 }

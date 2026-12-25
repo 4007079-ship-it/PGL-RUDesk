@@ -79,3 +79,28 @@ async fn run() {
         }
     }
 }
+
+fn label(server: &str) -> &'static str {
+    match server.split(':').next().unwrap_or("") {
+        MAIN => "main",
+        BACKUP => "backup",
+        _ => "",
+    }
+}
+
+/// For the UI: which server is in use ("main", "backup", or "" for one set by the user).
+pub fn status() -> String {
+    serde_json::json!({"active": active(), "backup": BACKUP}).to_string()
+}
+
+#[cfg(not(target_os = "android"))]
+#[tokio::main(flavor = "current_thread")]
+async fn active() -> &'static str {
+    // The server process owns the failover state; ask it, as the UI does for the ID.
+    label(&crate::ipc::get_rendezvous_server(1000).await.0)
+}
+
+#[cfg(target_os = "android")]
+fn active() -> &'static str {
+    label(&Config::get_rendezvous_server())
+}
