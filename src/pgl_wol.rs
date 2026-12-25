@@ -125,16 +125,22 @@ pub fn neighbor_ids() -> Vec<String> {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn start_neighbor_scan() {
     static STARTED: std::sync::Once = std::sync::Once::new();
+    // lan::discover runs its own runtime, so it gets a thread of its own.
     STARTED.call_once(|| {
-        tokio::spawn(async {
-            tokio::time::sleep(Duration::from_secs(60)).await;
-            loop {
-                if let Err(e) = crate::lan::discover().await {
-                    log::debug!("pgl-wol: LAN scan failed: {}", e);
+        let spawned = std::thread::Builder::new()
+            .name("pgl-wol-scan".into())
+            .spawn(|| {
+                std::thread::sleep(Duration::from_secs(60));
+                loop {
+                    if let Err(e) = crate::lan::discover() {
+                        log::debug!("pgl-wol: LAN scan failed: {}", e);
+                    }
+                    std::thread::sleep(SCAN_INTERVAL);
                 }
-                tokio::time::sleep(SCAN_INTERVAL).await;
-            }
-        });
+            });
+        if let Err(e) = spawned {
+            log::error!("pgl-wol: failed to start the LAN scan: {}", e);
+        }
     });
 }
 
