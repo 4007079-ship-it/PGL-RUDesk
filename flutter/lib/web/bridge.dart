@@ -1581,6 +1581,19 @@ class RustdeskImpl {
     throw UnimplementedError("mainIsInstalled");
   }
 
+  String mainPglWolInfo({required String id, dynamic hint}) {
+    return '';
+  }
+
+  Future<String> mainPglWake(
+      {required String id, required String helper, dynamic hint}) {
+    return Future.value('unsupported');
+  }
+
+  bool mainPglOpenRdp({required String address, dynamic hint}) {
+    return false;
+  }
+
   Future<String> mainPglServerStatus({dynamic hint}) {
     return Future.value('');
   }

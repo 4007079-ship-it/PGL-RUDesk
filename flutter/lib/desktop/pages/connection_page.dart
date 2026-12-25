@@ -18,6 +18,7 @@ import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
+import '../../common/widgets/pgl_rdp.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 
@@ -593,6 +594,11 @@ class _ConnectionPageState extends State<ConnectionPage>
                                       (
                                         'TCP tunneling',
                                         () => onConnect(isTcpTunneling: true)
+                                      ),
+                                    if (isDesktop)
+                                      (
+                                        'pgl-rdp-by-address',
+                                        () => showPglRdpDialog()
                                       ),
                                   ]
                                       .map((e) => MenuEntryButton<String>(

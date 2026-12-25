@@ -59,6 +59,10 @@ mod pgl_mcp;
 mod pgl_update;
 #[cfg(not(target_os = "ios"))]
 mod pgl_update_ui;
+#[cfg(not(target_os = "ios"))]
+mod pgl_wol;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod pgl_rdp;
 mod port_forward_mux;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]

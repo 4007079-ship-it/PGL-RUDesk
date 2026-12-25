@@ -3673,6 +3673,8 @@ impl LoginConfigHandler {
         };
         let mut config = self.load_config();
         config.info = serde;
+        #[cfg(not(target_os = "ios"))]
+        crate::pgl_wol::remember_macs(&mut config, &pi.platform_additions);
         let password = self.password.clone();
         let password0 = config.password.clone();
         let remember = self.remember;

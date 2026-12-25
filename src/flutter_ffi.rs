@@ -2369,6 +2369,35 @@ pub fn main_is_installed() -> SyncReturn<bool> {
     SyncReturn(is_installed())
 }
 
+pub fn main_pgl_wol_info(id: String) -> SyncReturn<String> {
+    #[cfg(not(target_os = "ios"))]
+    return SyncReturn(crate::pgl_wol::info(&id));
+    #[cfg(target_os = "ios")]
+    return SyncReturn(String::new());
+}
+
+/// Empty on success, otherwise an error (a lang key for the known cases).
+pub fn main_pgl_wake(id: String, helper: String) -> String {
+    #[cfg(not(target_os = "ios"))]
+    return match crate::pgl_wol::wake(id, helper) {
+        Ok(()) => String::new(),
+        Err(e) => e.to_string(),
+    };
+    #[cfg(target_os = "ios")]
+    return String::new();
+}
+
+/// True when the RDP client was started here (Windows); otherwise the UI opens the rdp: URI.
+pub fn main_pgl_open_rdp(address: String) -> SyncReturn<bool> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    return SyncReturn(crate::pgl_rdp::open(&address));
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    return SyncReturn({
+        let _ = address;
+        false
+    });
+}
+
 pub fn main_pgl_server_status() -> String {
     #[cfg(not(target_os = "ios"))]
     return crate::pgl_failover::status();

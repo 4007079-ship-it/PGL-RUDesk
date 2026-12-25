@@ -14,6 +14,7 @@ import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../desktop/widgets/popup_menu.dart';
+import 'pgl_wol.dart';
 import 'dart:math' as math;
 
 typedef PopupMenuEntryBuilder = Future<List<mod_menu.PopupMenuEntry<String>>>
@@ -667,6 +668,19 @@ abstract class BasePeerCard extends StatelessWidget {
   }
 
   @protected
+  MenuEntryBase<String> _pglWakeAction(String id) {
+    return MenuEntryButton<String>(
+      childBuilder: (TextStyle? style) => Text(
+        translate('Wake up'),
+        style: style,
+      ),
+      proc: () => showPglWakeDialog(id),
+      padding: menuPadding,
+      dismissOnClicked: true,
+    );
+  }
+
+  @protected
   MenuEntryBase<String> _wolAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => Text(
@@ -986,8 +1000,11 @@ class RecentPeerCard extends BasePeerCard {
     if (!isWeb) {
       menuItems.add(await _forceAlwaysRelayAction(peer.id));
     }
-    if (isWindows && peer.platform == kPeerPlatformWindows) {
+    if ((isWindows || isMacOS) && peer.platform == kPeerPlatformWindows) {
       menuItems.add(_rdpAction(context, peer.id));
+    }
+    if (!isWeb) {
+      menuItems.add(_pglWakeAction(peer.id));
     }
     if (isWindows) {
       menuItems.add(_createShortCutAction(peer.id));
@@ -1049,8 +1066,11 @@ class FavoritePeerCard extends BasePeerCard {
     if (!isWeb) {
       menuItems.add(await _forceAlwaysRelayAction(peer.id));
     }
-    if (isWindows && peer.platform == kPeerPlatformWindows) {
+    if ((isWindows || isMacOS) && peer.platform == kPeerPlatformWindows) {
       menuItems.add(_rdpAction(context, peer.id));
+    }
+    if (!isWeb) {
+      menuItems.add(_pglWakeAction(peer.id));
     }
     if (isWindows) {
       menuItems.add(_createShortCutAction(peer.id));
@@ -1111,7 +1131,7 @@ class DiscoveredPeerCard extends BasePeerCard {
     if (!isWeb) {
       menuItems.add(await _forceAlwaysRelayAction(peer.id));
     }
-    if (isWindows && peer.platform == kPeerPlatformWindows) {
+    if ((isWindows || isMacOS) && peer.platform == kPeerPlatformWindows) {
       menuItems.add(_rdpAction(context, peer.id));
     }
     menuItems.add(_wolAction(peer.id));
@@ -1168,8 +1188,11 @@ class AddressBookPeerCard extends BasePeerCard {
     if (!isWeb) {
       menuItems.add(await _forceAlwaysRelayAction(peer.id));
     }
-    if (isWindows && peer.platform == kPeerPlatformWindows) {
+    if ((isWindows || isMacOS) && peer.platform == kPeerPlatformWindows) {
       menuItems.add(_rdpAction(context, peer.id));
+    }
+    if (!isWeb) {
+      menuItems.add(_pglWakeAction(peer.id));
     }
     if (isWindows) {
       menuItems.add(_createShortCutAction(peer.id));
@@ -1325,8 +1348,11 @@ class MyGroupPeerCard extends BasePeerCard {
     if (!isWeb) {
       menuItems.add(await _forceAlwaysRelayAction(peer.id));
     }
-    if (isWindows && peer.platform == kPeerPlatformWindows) {
+    if ((isWindows || isMacOS) && peer.platform == kPeerPlatformWindows) {
       menuItems.add(_rdpAction(context, peer.id));
+    }
+    if (!isWeb) {
+      menuItems.add(_pglWakeAction(peer.id));
     }
     if (isWindows) {
       menuItems.add(_createShortCutAction(peer.id));

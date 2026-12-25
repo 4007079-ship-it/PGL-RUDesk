@@ -828,5 +828,18 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("pgl-server-main", ""),
         ("pgl-server-backup", ""),
         ("pgl-backup-server-tip", ""),
+        ("Wake up", ""),
+        ("pgl-wol-via", ""),
+        ("pgl-wol-tip", ""),
+        ("pgl-wol-unknown-mac", ""),
+        ("pgl-wol-no-helper", ""),
+        ("pgl-wol-old-helper", ""),
+        ("pgl-wol-timeout", ""),
+        ("pgl-wol-sent", ""),
+        ("pgl-wol-failed", ""),
+        ("pgl-rdp-by-address", ""),
+        ("pgl-rdp-tip", ""),
+        ("pgl-rdp-bad-address", ""),
+        ("pgl-rdp-no-client", ""),
     ].iter().cloned().collect();
 }

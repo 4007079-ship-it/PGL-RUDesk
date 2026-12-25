@@ -8,6 +8,7 @@ import '../../common/widgets/chat_page.dart';
 import '../../models/platform_model.dart';
 import '../../models/state_model.dart';
 import 'connection_page.dart';
+import '../../common/widgets/pgl_rdp.dart';
 
 abstract class PageShape extends Widget {
   final String title = "";
@@ -49,7 +50,14 @@ class HomePageState extends State<HomePage> {
     _pages.clear();
     if (!bind.isIncomingOnly()) {
       _pages.add(ConnectionPage(
-        appBarActions: [],
+        appBarActions: [
+          if (!isWeb)
+            IconButton(
+              icon: const Icon(Icons.desktop_windows_outlined),
+              tooltip: translate('pgl-rdp-by-address'),
+              onPressed: showPglRdpDialog,
+            ),
+        ],
       ));
     }
     if (isAndroid && !bind.isOutgoingOnly()) {

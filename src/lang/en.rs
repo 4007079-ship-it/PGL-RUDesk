@@ -299,5 +299,17 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("pgl-server-main", "main server"),
         ("pgl-server-backup", "backup server"),
         ("pgl-backup-server-tip", "Backup server: {}. The program switches to it by itself when the main server does not answer, and back when the main server is up again. Entering another ID server above turns this off."),
+        ("pgl-wol-via", "Send the wake-up signal through this computer (it must be on and in the same network):"),
+        ("pgl-wol-tip", "Wake-on-LAN must be enabled in the BIOS and the network card settings of the sleeping computer; it usually works over a cable, not Wi-Fi."),
+        ("pgl-wol-unknown-mac", "The network address of this computer is not known yet. Connect to it once while it is on, then it can be woken up."),
+        ("pgl-wol-no-helper", "No other computer to send the signal through. Add a computer from the same network to your recent sessions or address book."),
+        ("pgl-wol-old-helper", "The selected computer has an old version of PGL-RUDesk. Update it and try again."),
+        ("pgl-wol-timeout", "The selected computer did not answer. Check that it is on, or save its password."),
+        ("pgl-wol-sent", "The wake-up signal was sent. The computer should appear online within a minute."),
+        ("pgl-wol-failed", "Could not send the wake-up signal"),
+        ("pgl-rdp-by-address", "RDP by address"),
+        ("pgl-rdp-tip", "Any computer with Remote Desktop. macOS and Android need Microsoft's Windows App, Linux needs Remmina."),
+        ("pgl-rdp-bad-address", "Enter an IP address or computer name, optionally with :port"),
+        ("pgl-rdp-no-client", "No RDP program found. Install Windows App (macOS, Android) or Remmina (Linux)."),
     ].iter().cloned().collect();
 }
