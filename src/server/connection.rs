@@ -1802,11 +1802,6 @@ impl Connection {
         let Some(login_request::Union::PortForward(pf)) = self.lr.union.as_ref() else {
             return true;
         };
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        if let Some(reply) = crate::pgl_wol::handle_request(&pf.host, pf.port) {
-            self.send_login_error(reply).await;
-            return false;
-        }
         if pf.multiplex {
             crate::port_forward_mux::cap_packet_size(&mut self.stream);
             // `inner.tx` is set for the connection's whole life; `None` here is
@@ -2024,6 +2019,11 @@ impl Connection {
         platform_additions.insert(
             crate::pgl_wol::PLATFORM_KEY.into(),
             json!(crate::pgl_wol::local_macs()),
+        );
+        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+        platform_additions.insert(
+            crate::pgl_wol::NEIGHBORS_KEY.into(),
+            json!(crate::pgl_wol::neighbor_ids()),
         );
 
         #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
@@ -2920,6 +2920,13 @@ impl Connection {
         }
         // After handling CloseReason messages, proceed to process other message types
         if let Some(message::Union::LoginRequest(lr)) = msg.union {
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            if let Some(login_request::Union::PortForward(pf)) = &lr.union {
+                if let Some(reply) = crate::pgl_wol::handle_request(&pf.host, pf.port) {
+                    self.send_login_error(reply).await;
+                    return false;
+                }
+            }
             if !self.check_login_scope(&lr).await {
                 return false;
             }

@@ -1,35 +1,43 @@
-// PGL-RUDesk: wake a sleeping computer from anywhere through another computer in its LAN.
+// PGL-RUDesk: wake a sleeping computer from anywhere through another computer in its LAN,
+// the way AnyDesk does it.
 //
-// Hosts report their MAC addresses in PeerInfo.platform_additions ("pgl_macs") and the
-// client keeps them in the peer's config. To wake a peer, the client logs in to a helper
-// peer with a port-forward request for "PGL-WOL:<macs>"; the helper sends the magic
-// packets on its LAN and refuses the tunnel with PGL_WOL_SENT.
+// Hosts scan their LAN for other PGL-RUDesk computers and report their MAC addresses and
+// those neighbours in PeerInfo.platform_additions; the client keeps both in the peer's
+// config. To wake a peer, the client tries its neighbours in turn with a port-forward login
+// request for "PGL-WOL:<macs>". A neighbour answers it before any password check: it only
+// sends magic packets (rate limited, and only while "allow-wake-neighbors" is on) and
+// refuses the login with PGL_WOL_SENT.
 use crate::client::{
     handle_hash, handle_login_from_ui, handle_test_delay, Client, Data, Interface,
     LoginConfigHandler,
 };
+use base::config::keys;
 use async_trait::async_trait;
 use base::message_proto::*;
 use hbb_common::{
     bail,
-    config::{LanPeers, LocalConfig, PeerConfig},
+    config::{Config, LanPeers, LocalConfig, PeerConfig},
     log,
     protobuf::Message as _,
     rendezvous_proto::ConnType,
     tokio::{
         self,
-        time::{timeout, Duration, Instant},
+        time::{timeout, Duration},
     },
     ResultType, Stream,
 };
 use std::sync::{Arc, RwLock};
 
 pub const PLATFORM_KEY: &str = "pgl_macs";
+pub const NEIGHBORS_KEY: &str = "pgl_lan_ids";
 const MACS_OPTION: &str = "pgl-macs";
+const NEIGHBORS_OPTION: &str = "pgl-lan-ids";
 const HELPER_OPTION: &str = "pgl-wol-helper";
+const SCAN_INTERVAL: Duration = Duration::from_secs(30 * 60);
+const MAX_REQUESTS_PER_MINUTE: usize = 10;
+const HELPER_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_PREFIX: &str = "PGL-WOL:";
 const PGL_WOL_SENT: &str = "PGL-WOL-SENT";
-const LOGIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn valid_mac(mac: &str) -> bool {
     let parts: Vec<&str> = mac.split(':').collect();
@@ -68,23 +76,79 @@ pub fn local_macs() -> Vec<String> {
     out
 }
 
-/// Client side: keep the MACs a peer reported on login.
+fn string_list(v: &serde_json::Value, key: &str) -> Option<String> {
+    let list = v.get(key)?.as_array()?;
+    Some(
+        list.iter()
+            .filter_map(|m| m.as_str())
+            .collect::<Vec<_>>()
+            .join(","),
+    )
+}
+
+/// Client side: keep the MACs and LAN neighbours a peer reported on login.
 pub fn remember_macs(config: &mut PeerConfig, platform_additions: &str) {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(platform_additions) else {
         return;
     };
-    let Some(list) = v.get(PLATFORM_KEY).and_then(|l| l.as_array()) else {
-        return;
-    };
-    let joined = list
-        .iter()
-        .filter_map(|m| m.as_str())
-        .collect::<Vec<_>>()
-        .join(",");
-    let macs = parse_macs(&joined);
-    if !macs.is_empty() {
-        config.options.insert(MACS_OPTION.to_owned(), macs.join(","));
+    if let Some(joined) = string_list(&v, PLATFORM_KEY) {
+        let macs = parse_macs(&joined);
+        if !macs.is_empty() {
+            config.options.insert(MACS_OPTION.to_owned(), macs.join(","));
+        }
     }
+    if let Some(ids) = string_list(&v, NEIGHBORS_KEY) {
+        let ids: Vec<&str> = ids
+            .split(',')
+            .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()))
+            .take(20)
+            .collect();
+        config.options.insert(NEIGHBORS_OPTION.to_owned(), ids.join(","));
+    }
+}
+
+/// Host side: other PGL-RUDesk computers found in this LAN.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn neighbor_ids() -> Vec<String> {
+    let me = Config::get_id();
+    LanPeers::load()
+        .peers
+        .into_iter()
+        .filter(|p| p.online && p.id != me)
+        .map(|p| p.id)
+        .take(20)
+        .collect()
+}
+
+/// Host side: scan the LAN for neighbours now and then, so a client can wake this
+/// computer through one of them.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn start_neighbor_scan() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        tokio::spawn(async {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            loop {
+                if let Err(e) = crate::lan::discover().await {
+                    log::debug!("pgl-wol: LAN scan failed: {}", e);
+                }
+                tokio::time::sleep(SCAN_INTERVAL).await;
+            }
+        });
+    });
+}
+
+fn neighbors_of(id: &str) -> Vec<String> {
+    let config = PeerConfig::load(id);
+    let mut out: Vec<String> = Vec::new();
+    let last = config.options.get(HELPER_OPTION).cloned().unwrap_or_default();
+    let listed = config.options.get(NEIGHBORS_OPTION).cloned().unwrap_or_default();
+    for n in std::iter::once(last.as_str()).chain(listed.split(',')) {
+        if !n.is_empty() && n != id && !out.iter().any(|x| x == n) {
+            out.push(n.to_owned());
+        }
+    }
+    out
 }
 
 fn known_macs(id: &str) -> Vec<String> {
@@ -102,11 +166,11 @@ fn known_macs(id: &str) -> Vec<String> {
     parse_macs(&list)
 }
 
-/// For the UI: {"known": bool, "helper": "<last helper id>"}.
+/// For the UI: {"known": bool, "neighbors": n}.
 pub fn info(id: &str) -> String {
     serde_json::json!({
         "known": !known_macs(id).is_empty(),
-        "helper": PeerConfig::load(id).options.get(HELPER_OPTION).cloned().unwrap_or_default(),
+        "neighbors": neighbors_of(id).len(),
     })
     .to_string()
 }
@@ -131,13 +195,31 @@ fn send_magic_packets(macs: &[String]) -> usize {
     sent
 }
 
-/// Helper side, called for an authorized port-forward login. Some(reply) when the
-/// request is a wake request; the reply goes back as the login error.
+fn rate_limited() -> bool {
+    static RECENT: std::sync::Mutex<Vec<std::time::Instant>> = std::sync::Mutex::new(Vec::new());
+    let mut recent = RECENT.lock().unwrap();
+    let now = std::time::Instant::now();
+    recent.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+    if recent.len() >= MAX_REQUESTS_PER_MINUTE {
+        return true;
+    }
+    recent.push(now);
+    false
+}
+
+/// Helper side, called for every port-forward login request before the password check.
+/// Some(reply) when the request is a wake request; the reply goes back as the login error.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn handle_request(host: &str, port: i32) -> Option<String> {
     let list = host.strip_prefix(REQUEST_PREFIX)?;
     if port != 0 {
         return None;
+    }
+    if !Config::get_bool_option(keys::OPTION_ALLOW_WAKE_NEIGHBORS) {
+        return Some("PGL-WOL: disabled on this computer".to_owned());
+    }
+    if rate_limited() {
+        return Some("PGL-WOL: too many requests".to_owned());
     }
     let macs = parse_macs(list);
     if macs.is_empty() {
@@ -152,19 +234,32 @@ pub fn handle_request(host: &str, port: i32) -> Option<String> {
     })
 }
 
-/// Client side: wake `target` through `helper`. Ok(()) when the helper sent the packets.
+/// Client side: wake `target` through the first neighbour that answers.
 #[tokio::main(flavor = "current_thread")]
-pub async fn wake(target: String, helper: String) -> ResultType<()> {
+pub async fn wake(target: String) -> ResultType<()> {
     let macs = known_macs(&target);
     if macs.is_empty() {
         bail!("pgl-wol-unknown-mac");
     }
     // Also try our own LAN, in case we are next to it.
     crate::lan::send_wol(target.clone());
-    let mut config = PeerConfig::load(&target);
-    config.options.insert(HELPER_OPTION.to_owned(), helper.clone());
-    config.store(&target);
-    ask_helper(&helper, &macs).await
+    let neighbors = neighbors_of(&target);
+    if neighbors.is_empty() {
+        bail!("pgl-wol-no-neighbors");
+    }
+    for helper in neighbors {
+        match timeout(HELPER_TIMEOUT, ask_helper(&helper, &macs)).await {
+            Ok(Ok(())) => {
+                let mut config = PeerConfig::load(&target);
+                config.options.insert(HELPER_OPTION.to_owned(), helper);
+                config.store(&target);
+                return Ok(());
+            }
+            Ok(Err(e)) => log::info!("pgl-wol: {} could not wake {}: {}", helper, target, e),
+            Err(_) => log::info!("pgl-wol: {} did not answer", helper),
+        }
+    }
+    bail!("pgl-wol-no-helper-online")
 }
 
 async fn ask_helper(helper: &str, macs: &[String]) -> ResultType<()> {
@@ -188,30 +283,22 @@ async fn ask_helper(helper: &str, macs: &[String]) -> ResultType<()> {
     let token = LocalConfig::get_option("access_token");
     let ((mut stream, _, _, _, _), _) =
         Client::start(&id, &key, &token, ConnType::PORT_FORWARD, iface.clone()).await?;
-    let deadline = Instant::now() + LOGIN_TIMEOUT;
     loop {
-        let left = deadline.saturating_duration_since(Instant::now());
-        let bytes = match timeout(left, stream.next()).await {
-            Err(_) => bail!("pgl-wol-timeout"),
-            Ok(Some(Ok(bytes))) => bytes,
-            Ok(Some(Err(e))) => bail!("{e}"),
-            Ok(None) => bail!("Reset by the peer"),
+        let bytes = match stream.next().await {
+            Some(Ok(bytes)) => bytes,
+            Some(Err(e)) => bail!("{e}"),
+            None => bail!("Reset by the peer"),
         };
         let msg = Message::parse_from_bytes(&bytes)?;
         match msg.union {
-            Some(message::Union::Hash(hash)) => {
-                if !iface.handle_hash("", hash, &mut stream).await {
-                    bail!("Login was refused");
-                }
+            // The neighbour needs no password for a wake request; a saved one is sent if
+            // there is one, so an old neighbour still answers with a clear error.
+            Some(message::Union::Hash(_)) => {
+                handle_login_from_ui(iface.lc.clone(), String::new(), String::new(), String::new(), false, &mut stream).await;
             }
             Some(message::Union::LoginResponse(lr)) => match lr.union {
                 Some(login_response::Union::Error(err)) if err == PGL_WOL_SENT => return Ok(()),
-                Some(login_response::Union::Error(err)) => {
-                    if err.starts_with("Failed to access remote") {
-                        bail!("pgl-wol-old-helper");
-                    }
-                    bail!("{err}");
-                }
+                Some(login_response::Union::Error(err)) => bail!("{err}"),
                 // A helper that does not know wake requests would open a tunnel instead.
                 Some(login_response::Union::PeerInfo(_)) => bail!("pgl-wol-old-helper"),
                 _ => {}
@@ -302,5 +389,12 @@ mod tests {
         assert_eq!(handle_request("localhost", 3389), None);
         assert_eq!(handle_request("PGL-WOL:aa:bb:cc:dd:ee:01", 22), None);
         assert!(handle_request("PGL-WOL:nonsense", 0).is_some());
+    }
+
+    #[test]
+    fn remembers_neighbours_from_peer_info() {
+        let mut config = PeerConfig::default();
+        remember_macs(&mut config, r#"{"pgl_lan_ids":["123456789","bad id",""]}"#);
+        assert_eq!(config.options.get(NEIGHBORS_OPTION).unwrap(), "123456789");
     }
 }

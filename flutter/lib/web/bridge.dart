@@ -1585,8 +1585,7 @@ class RustdeskImpl {
     return '';
   }
 
-  Future<String> mainPglWake(
-      {required String id, required String helper, dynamic hint}) {
+  Future<String> mainPglWake({required String id, dynamic hint}) {
     return Future.value('unsupported');
   }
 

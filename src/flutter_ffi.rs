@@ -2377,9 +2377,9 @@ pub fn main_pgl_wol_info(id: String) -> SyncReturn<String> {
 }
 
 /// Empty on success, otherwise an error (a lang key for the known cases).
-pub fn main_pgl_wake(id: String, helper: String) -> String {
+pub fn main_pgl_wake(id: String) -> String {
     #[cfg(not(target_os = "ios"))]
-    return match crate::pgl_wol::wake(id, helper) {
+    return match crate::pgl_wol::wake(id) {
         Ok(()) => String::new(),
         Err(e) => e.to_string(),
     };

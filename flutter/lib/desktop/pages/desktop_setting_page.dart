@@ -1250,6 +1250,9 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
             _OptionCheckBox(
                 context, 'Allow AI terminal access', kOptionAllowAiTerminal,
                 enabled: enabled),
+            _OptionCheckBox(context, 'pgl-allow-wake-neighbors',
+                kOptionAllowWakeNeighbors,
+                enabled: enabled),
             _OptionCheckBox(
                 context, 'Enable TCP tunneling', kOptionEnableTunnel,
                 enabled: enabled, fakeValue: fakeValue),
