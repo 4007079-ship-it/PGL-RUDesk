@@ -1,11 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../common.dart';
 import '../../models/platform_model.dart';
 
-String _errorText(String err) {
+String pglWakeErrorText(String err) {
   switch (err) {
     case 'pgl-wol-unknown-mac':
     case 'pgl-wol-no-neighbors':
@@ -42,7 +43,7 @@ void showPglWakeDialog(String id) {
       } else {
         setState(() {
           busy = false;
-          error = _errorText(err);
+          error = pglWakeErrorText(err);
         });
       }
     }
@@ -84,4 +85,23 @@ void showPglWakeDialog(String id) {
       onCancel: () => close(),
     );
   });
+}
+
+/// "Wake up" button for the "Remote desktop is offline" message, like AnyDesk's "Power on".
+Widget pglWakeButton(String id) {
+  final busy = false.obs;
+  return Obx(() => dialogButton(
+        'Wake up',
+        isOutline: true,
+        onPressed: busy.value
+            ? null
+            : () async {
+                busy.value = true;
+                final err = await bind.mainPglWake(id: id);
+                busy.value = false;
+                showToast(err.isEmpty
+                    ? translate('pgl-wol-sent')
+                    : pglWakeErrorText(err));
+              },
+      ));
 }

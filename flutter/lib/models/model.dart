@@ -1094,7 +1094,8 @@ class FfiModel with ChangeNotifier {
           hasCancel: hasCancel,
           reconnect: hasRetry ? reconnect : null,
           reconnectTimeout: hasRetry ? _reconnects : null,
-          onSubmit: onSubmit);
+          onSubmit: onSubmit,
+          wakePeerId: parent.target?.id);
     }
     _timer?.cancel();
     if (hasRetry) {
