@@ -291,6 +291,8 @@ impl RendezvousMediator {
         crate::pgl_failover::start();
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         crate::pgl_wol::start_neighbor_scan();
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        crate::pgl_wol::start_server_poll();
         let server = new_server();
         if config::option2bool("stop-service", &Config::get_option("stop-service")) {
             crate::test_rendezvous_server();

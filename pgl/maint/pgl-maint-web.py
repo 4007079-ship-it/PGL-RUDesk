@@ -7,6 +7,11 @@
   POST /api/pgl/maint/action  {"action": "restart"|"reboot"}
 
 Настройки и команды кладутся в папку inbox; применяет их служба pgl-maint (root) раз в минуту.
+
+Пробуждение компьютеров (pgl_wol.py):
+  POST /api/pgl/maint/wol/poll    {"id", "macs"}  (опрос от PGL-RUDesk, без входа)
+  GET  /api/pgl/maint/wol/devices                 (api-token админа)
+  POST /api/pgl/maint/wol/wake    {"id"}          (api-token админа)
 """
 import json
 import os
@@ -14,6 +19,8 @@ import re
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pgl_wol
 
 LISTEN = os.environ.get("PGL_MAINT_LISTEN", "127.0.0.1:21126")
 API_URL = os.environ.get("PGL_API_INTERNAL", "http://127.0.0.1:21124")
@@ -97,6 +104,8 @@ class Handler(BaseHTTPRequestHandler):
             st["pending"] = read_json(os.path.join(INBOX, "request.json"), None)
             st["now"] = int(time.time())
             return self._send(200, {"code": 0, "data": st})
+        if path == "/api/pgl/maint/wol/devices":
+            return self._wol_devices()
         self._send(404, {"code": 404, "message": "not found"})
 
     def do_POST(self):
@@ -108,6 +117,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"code": 1, "message": "Неверный запрос"})
         path = self.path.split("?", 1)[0]
+        if path.startswith("/api/pgl/maint/wol/"):
+            return self._wol_post(path, data)
         if path not in ("/api/pgl/maint/config", "/api/pgl/maint/action"):
             return self._send(404, {"code": 404, "message": "not found"})
         who = current_admin(self.headers.get("api-token", ""))
@@ -125,12 +136,38 @@ class Handler(BaseHTTPRequestHandler):
         write_inbox("request.json", {"action": action, "by": who, "t": int(time.time())})
         return self._send(200, {"code": 0})
 
+    def _wol_devices(self):
+        token = self.headers.get("api-token", "")
+        if not current_admin(token):
+            return self._deny()
+        try:
+            return self._send(200, {"code": 0, "data": pgl_wol.devices(token, API_URL)})
+        except Exception:  # noqa: BLE001
+            return self._send(502, {"code": 1, "message": "Не удалось получить список устройств"})
+
+    def _wol_post(self, path, data):
+        if path == "/api/pgl/maint/wol/poll":
+            reply = pgl_wol.poll(data, self.headers.get("X-Real-IP", "")[:64])
+            return self._send(200, reply) if reply else self._send(400, {"code": 1, "message": "bad request"})
+        if path != "/api/pgl/maint/wol/wake":
+            return self._send(404, {"code": 404, "message": "not found"})
+        token = self.headers.get("api-token", "")
+        who = current_admin(token)
+        if not who:
+            return self._deny()
+        try:
+            status, reply = pgl_wol.wake(data, who, token, API_URL)
+        except Exception:  # noqa: BLE001
+            return self._send(502, {"code": 1, "message": "Не удалось получить список устройств"})
+        return self._send(status, reply)
+
     def log_message(self, *a):
         pass
 
 
 def main():
     host, port = LISTEN.rsplit(":", 1)
+    pgl_wol.init(INBOX)
     ThreadingHTTPServer((host, int(port)), Handler).serve_forever()
 
 

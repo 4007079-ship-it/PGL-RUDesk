@@ -144,6 +144,62 @@ pub fn start_neighbor_scan() {
     });
 }
 
+const POLL_INTERVAL: Duration = Duration::from_secs(30);
+const POLL_PATH: &str = "/api/pgl/maint/wol/poll";
+
+/// Wake requests from the admin panel: every POLL_INTERVAL this host tells the account server
+/// its MAC addresses, and the server answers with the MACs an admin asked to wake in the
+/// network this host shares a public IP with.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn start_server_poll() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        let spawned = std::thread::Builder::new()
+            .name("pgl-wol-poll".into())
+            .spawn(|| loop {
+                std::thread::sleep(POLL_INTERVAL);
+                if let Err(e) = poll_server() {
+                    hbb_common::throttled_log!(
+                        Duration::from_secs(3600),
+                        debug,
+                        "pgl-wol: server poll failed: {}",
+                        e
+                    );
+                }
+            });
+        if let Err(e) = spawned {
+            log::error!("pgl-wol: failed to start the server poll: {}", e);
+        }
+    });
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn poll_server() -> ResultType<()> {
+    let api = crate::common::get_api_server(
+        Config::get_option("api-server"),
+        Config::get_option("custom-rendezvous-server"),
+    );
+    if api.is_empty() || crate::is_public(&api) {
+        return Ok(());
+    }
+    let url = format!("{}{}", api, POLL_PATH);
+    let body = serde_json::json!({ "id": Config::get_id(), "macs": local_macs() });
+    let reply: serde_json::Value = crate::hbbs_http::create_http_client_with_url(&url)
+        .post(&url)
+        .json(&body)
+        .timeout(Duration::from_secs(15))
+        .send()?
+        .error_for_status()?
+        .json()?;
+    let macs = parse_macs(&string_list(&reply, "wake").unwrap_or_default());
+    if macs.is_empty() || rate_limited() {
+        return Ok(());
+    }
+    let sent = send_magic_packets(&macs);
+    log::info!("pgl-wol: admin wake of {} ({} packets)", macs.join(","), sent);
+    Ok(())
+}
+
 fn neighbors_of(id: &str) -> Vec<String> {
     let config = PeerConfig::load(id);
     let mut out: Vec<String> = Vec::new();

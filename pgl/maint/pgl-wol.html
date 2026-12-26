@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Устройства — PGL-RUDesk</title>
+<style>
+  :root { --bg:#0f0f12; --panel:#18191e; --card:#202128; --line:#2c2d35; --text:#ececef; --muted:#9a9ba3;
+    --pink:#f64af6; --ok:#32bea6; --warn:#f0b429; --err:#ff6b81; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { height:50px; display:flex; align-items:center; gap:14px; padding:0 20px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header b { font-size:16px; }
+  header a { color:var(--muted); text-decoration:none; }
+  header a:hover { color:var(--pink); }
+  main { padding:20px; max-width:1300px; margin:0 auto; display:grid; gap:16px; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+  .bar input[type=search] { height:34px; min-width:260px; border-radius:8px; border:1px solid var(--line); background:#121317; color:var(--text); padding:0 12px; font:inherit; }
+  .bar label { color:var(--muted); cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .bar .count { margin-left:auto; color:var(--muted); }
+  input[type=checkbox] { accent-color:var(--pink); }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; color:var(--muted); font-weight:500; font-size:12px; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:9px 8px; border-bottom:1px solid #222329; vertical-align:middle; }
+  tr.net td { background:#141519; color:var(--muted); font-size:12px; padding:6px 8px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#4a4b55; }
+  .dot.on { background:var(--ok); }
+  .name b { display:block; } .name span, .sub { color:var(--muted); font-size:12px; }
+  .mono { font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+  button { height:32px; padding:0 14px; border-radius:8px; border:1px solid var(--pink); background:var(--pink); color:#fff; font-weight:600; cursor:pointer; font:inherit; white-space:nowrap; }
+  button:disabled { background:var(--card); border-color:var(--line); color:var(--muted); cursor:default; font-weight:400; }
+  .st { font-size:12px; margin-top:3px; }
+  .st.ok { color:var(--ok); } .st.warn { color:var(--warn); } .st.err { color:var(--err); }
+  .hint { color:var(--muted); font-size:13px; }
+  .empty { color:var(--muted); padding:20px 0; text-align:center; }
+  .deny { max-width:420px; margin:80px auto; text-align:center; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:30px; }
+  .deny a { color:var(--pink); }
+  @media (max-width: 900px) { .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="./">← Панель</a>
+  <b>Устройства и пробуждение</b>
+</header>
+<main id="main">
+  <div class="box">
+    <div class="bar">
+      <input type="search" id="q" placeholder="Поиск: имя, ID, пользователь, IP">
+      <label><input type="checkbox" id="offOnly"> только выключенные</label>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="hint" style="margin-top:10px">Компьютеры сгруппированы по внешнему IP: у компьютеров одной сети он общий.
+      «Разбудить» отправляет Wake-on-LAN через включённые компьютеры той же сети (соседей), они разошлют пакет в течение 30 секунд.
+      Нужно, чтобы в BIOS и настройках сетевой карты спящего компьютера был включён Wake-on-LAN, а сам он хоть раз
+      выходил на связь с новой версией PGL-RUDesk (так сервер узнаёт его MAC-адрес).</div>
+  </div>
+  <div class="box" style="padding-top:8px">
+    <table>
+      <thead><tr><th></th><th>Компьютер</th><th>ID</th><th class="hide-sm">Пользователь</th><th class="hide-sm">Система</th>
+        <th>Был в сети</th><th class="hide-sm">MAC</th><th>Соседи</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="9" class="empty">Загрузка…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var token = ''; try { token = localStorage.getItem('access_token') || ''; } catch (e) {}
+  var data = null, msgs = {};
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ago(t, now) {
+    if (!t) return 'никогда';
+    var s = now - t;
+    if (s < 90) return 'сейчас';
+    if (s < 3600) return Math.round(s / 60) + ' мин назад';
+    if (s < 86400) return Math.round(s / 3600) + ' ч назад';
+    var d = new Date(t * 1000), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear();
+  }
+  function deny() {
+    $('main').innerHTML = '<div class="deny"><h2>Только для администратора</h2>' +
+      '<p>Войдите в панель управления под учётной записью администратора.</p><p><a href="./#/login">Войти</a></p></div>';
+  }
+  function api(method, path, body) {
+    return fetch('/api/pgl/maint/wol/' + path, {
+      method: method, headers: { 'api-token': token, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+
+  function status(d, now) {
+    var m = msgs[d.id];
+    if (m && now - m.t < 20) return '<div class="st ' + m.cls + '">' + esc(m.text) + '</div>';
+    var j = d.job;
+    if (!j) return '';
+    if (j.woke) return '<div class="st ok">Проснулся</div>';
+    if (j.helpers) return '<div class="st ok">Пакет отправлен через ' + j.helpers + ' сосед(а), ждём загрузки…</div>';
+    return '<div class="st warn">Ждём, когда сосед заберёт задание…</div>';
+  }
+  function action(d) {
+    if (d.online) return '<button disabled>В сети</button>';
+    if (!d.macs.length) return '<button disabled title="MAC-адрес неизвестен: компьютер ещё не выходил на связь с новой версией">Нет MAC</button>';
+    if (!d.helpers) return '<button disabled title="В сети этого компьютера сейчас нет включённых компьютеров с новой версией PGL-RUDesk">Нет соседей</button>';
+    return '<button data-wake="' + esc(d.id) + '">Разбудить</button>';
+  }
+
+  function render() {
+    if (!data) return;
+    var q = $('q').value.trim().toLowerCase(), off = $('offOnly').checked, now = data.now;
+    var list = data.devices.filter(function (d) {
+      if (off && d.online) return false;
+      if (!q) return true;
+      return [d.id, d.alias, d.hostname, d.username, d.ip, d.os].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    var on = data.devices.filter(function (d) { return d.online; }).length;
+    $('count').textContent = 'Всего ' + data.devices.length + ' · в сети ' + on;
+    var html = '', ip = null;
+    list.forEach(function (d) {
+      if (d.ip !== ip) {
+        ip = d.ip;
+        var n = list.filter(function (x) { return x.ip === ip; }).length;
+        html += '<tr class="net"><td colspan="9">Сеть ' + esc(ip || 'неизвестна') + ' · ' + n + ' комп.</td></tr>';
+      }
+      html += '<tr><td><span class="dot' + (d.online ? ' on' : '') + '"></span></td>' +
+        '<td class="name"><b>' + esc(d.alias || d.hostname || d.id) + '</b>' + (d.alias && d.hostname ? '<span>' + esc(d.hostname) + '</span>' : '') + '</td>' +
+        '<td class="mono">' + esc(d.id) + '</td>' +
+        '<td class="hide-sm">' + esc(d.username) + '</td>' +
+        '<td class="hide-sm sub">' + esc(d.os) + (d.version ? '<br>' + esc(d.version) : '') + '</td>' +
+        '<td>' + ago(d.last, now) + '</td>' +
+        '<td class="hide-sm mono">' + (d.macs.length ? d.macs.map(esc).join('<br>') : '<span class="sub">—</span>') + '</td>' +
+        '<td>' + (d.helpers ? d.helpers : '<span class="sub">0</span>') + '</td>' +
+        '<td>' + action(d) + status(d, now) + '</td></tr>';
+    });
+    $('rows').innerHTML = html || '<tr><td colspan="9" class="empty">Ничего не найдено</td></tr>';
+  }
+
+  function load() {
+    if (!token) return deny();
+    api('GET', 'devices').then(function (r) {
+      if (r._status === 403) return deny();
+      if (r.code === 0) { data = r.data; render(); }
+      else $('rows').innerHTML = '<tr><td colspan="9" class="empty">' + esc(r.message || 'Ошибка') + '</td></tr>';
+    }).catch(function () {});
+  }
+
+  $('rows').addEventListener('click', function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-wake');
+    if (!id) return;
+    e.target.disabled = true;
+    api('POST', 'wake', { id: id }).then(function (r) {
+      var now = data ? data.now : Math.floor(Date.now() / 1000);
+      msgs[id] = r.code === 0
+        ? { cls: 'ok', text: 'Задание отправлено, соседей в сети: ' + r.data.helpers, t: now }
+        : { cls: 'err', text: r.message || 'Ошибка', t: now };
+      load();
+    });
+  });
+  $('q').oninput = render;
+  $('offOnly').onchange = render;
+  load();
+  setInterval(load, 10000);
+})();
+</script>
+</body>
+</html>

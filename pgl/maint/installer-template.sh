@@ -2,7 +2,8 @@
 # =====================================================================
 #  Раздел «Сервер» в админке PGL-RUDesk: автоперезапуск служб при сбое,
 #  плановая перезагрузка по расписанию и кнопки «Перезапустить службы» /
-#  «Перезагрузить сервер». Ubuntu / Debian.
+#  «Перезагрузить сервер». Раздел «Устройства»: список всех компьютеров
+#  сервера и пробуждение по сети (Wake-on-LAN). Ubuntu / Debian.
 #
 #  Нужен уже установленный сервер аккаунтов (pgl-rudesk-api-install.sh).
 #  Запуск:  bash pgl-rudesk-maint-install.sh
@@ -30,6 +31,7 @@ install -d "$MAINT_DIR"
 echo '__PAYLOAD__' | base64 -d | tar -xz -C "$MAINT_DIR"
 chown -R root:root "$MAINT_DIR"; chmod 755 "$MAINT_DIR"; chmod 644 "$MAINT_DIR"/*
 cp "$MAINT_DIR/pgl-server.html" "$API_DIR/resources/admin/pgl-server.html"
+cp "$MAINT_DIR/pgl-wol.html" "$API_DIR/resources/admin/pgl-wol.html"
 
 id "$SVC_USER" >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin "$SVC_USER"
 install -d -o root -g root -m 755 "$STATE_DIR"
@@ -128,7 +130,9 @@ js = ("(function(){function add(){var h=document.querySelector('.app-header');"
       "a.style.cssText='display:inline-flex;align-items:center;align-self:center;height:30px;line-height:30px;"
       "margin-right:12px;color:#f64af6;text-decoration:none;font-weight:600;border:1px solid #f64af6;"
       "border-radius:8px;padding:0 12px;font-size:14px;white-space:nowrap';"
-      "var r=h.lastElementChild;r.insertBefore(a,r.firstChild)}"
+      "var r=h.lastElementChild;r.insertBefore(a,r.firstChild);"
+      "var w=a.cloneNode();w.id='pgl-wol-btn';w.href='./pgl-wol.html';w.textContent='\\u23FB \\u0423\\u0441\\u0442\\u0440\\u043e\\u0439\\u0441\\u0442\\u0432\\u0430';"
+      "r.insertBefore(w,a)}"
       "fetch('/api/pgl/maint/health').then(function(r){if(r.ok){add();setInterval(add,1000)}}).catch(function(){})})();")
 s = s.replace("</head>", f'  <script id="pgl-maint-js">{js}</script>\n  </head>', 1)
 p.write_text(s, encoding="utf-8")
@@ -149,7 +153,7 @@ echo
 green "================================================================"
 green "  Раздел «Сервер» установлен"
 green "================================================================"
-echo "  Админка → кнопка «Сервер» в шапке"
+echo "  Админка → кнопки «Устройства» и «Сервер» в шапке"
 echo "  Автоперезапуск служб при сбое: включён"
 echo "  Плановая перезагрузка: выключена (включается в админке)"
 echo "  Логи: journalctl -u pgl-maint -f"
