@@ -288,7 +288,8 @@ fn wait_response(
                 }
             }
         }
-        if last_recv_time.elapsed().as_millis() > 3_000 {
+        // Some Windows hosts take about 4 s to build the pong.
+        if last_recv_time.elapsed().as_millis() > 8_000 {
             break;
         }
     }
