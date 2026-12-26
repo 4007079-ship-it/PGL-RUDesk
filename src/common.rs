@@ -2471,6 +2471,14 @@ pub fn apply_pgl_branding() {
     s.insert("direct-server".to_owned(), "Y".to_owned());
     s.insert("allow-auto-update".to_owned(), "Y".to_owned());
     s.insert("allow-wake-neighbors".to_owned(), "Y".to_owned());
+    // The Windows installer replaces the service's settings with the installing user's, so
+    // permissions switched on by hand were lost on every update. Make them the defaults.
+    s.insert("access-mode".to_owned(), "full".to_owned());
+    s.insert("enable-terminal".to_owned(), "Y".to_owned());
+    s.insert("allow-ai-terminal".to_owned(), "Y".to_owned());
+    s.insert("allow-remote-config-modification".to_owned(), "Y".to_owned());
+    s.insert("enable-remote-restart".to_owned(), "Y".to_owned());
+    s.insert("enable-tunnel".to_owned(), "Y".to_owned());
     drop(s);
     *config::PROD_RENDEZVOUS_SERVER.write().unwrap() = "157.228.187.7".to_owned();
     // тёмная тема по умолчанию (пользователь может переключить)
