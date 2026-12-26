@@ -35,6 +35,13 @@ pub(super) fn start_listening() -> ResultType<()> {
             if let Ok(msg_in) = Message::parse_from_bytes(&buf[0..len]) {
                 match msg_in.union {
                     Some(rendezvous_message::Union::PeerDiscovery(p)) => {
+                        hbb_common::throttled_log!(
+                            std::time::Duration::from_secs(60),
+                            info,
+                            "lan discovery: {} from {}",
+                            p.cmd,
+                            addr
+                        );
                         if p.cmd == "ping"
                             && config::option2bool(
                                 "enable-lan-discovery",
@@ -62,7 +69,14 @@ pub(super) fn start_listening() -> ResultType<()> {
                                     ..Default::default()
                                 };
                                 msg_out.set_peer_discovery(peer);
-                                socket.send_to(&msg_out.write_to_bytes()?, addr).ok();
+                                let sent = socket.send_to(&msg_out.write_to_bytes()?, addr);
+                                hbb_common::throttled_log!(
+                                    std::time::Duration::from_secs(60),
+                                    info,
+                                    "lan discovery: pong to {}: {:?}",
+                                    addr,
+                                    sent
+                                );
                             }
                         }
                     }
