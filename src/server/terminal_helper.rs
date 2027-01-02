@@ -846,6 +846,10 @@ pub fn run_terminal_helper(args: &[String]) -> Result<()> {
     let mut input_pipe = open_pipe(input_pipe_name, true)?;
     let mut output_pipe = open_pipe(output_pipe_name, false)?;
 
+    if portable_pty::win::check_support().is_err() {
+        return run_pipe_shell(input_pipe, output_pipe);
+    }
+
     // Create ConPTY and shell
     let pty_size = PtySize {
         rows,
@@ -1036,6 +1040,88 @@ pub fn run_terminal_helper(args: &[String]) -> Result<()> {
     drop(pty_master);
 
     log::info!("Terminal helper exiting");
+    Ok(())
+}
+
+/// Fallback for Windows before 10 1809, which has no ConPTY: Windows PowerShell on plain
+/// pipes. It runs command lines, but there is no echo, prompt, resize or full-screen apps.
+fn run_pipe_shell(mut input_pipe: File, mut output_pipe: File) -> Result<()> {
+    use std::{
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+    };
+
+    log::info!("ConPTY is not supported, using a pipe shell");
+    // `chcp` and `mode` act on the hidden console that PowerShell inherits from cmd.exe.
+    let mut child = Command::new("cmd.exe")
+        .raw_arg(
+            "/d /c \"chcp 65001 >nul & mode con cols=300 >nul 2>&1 & \
+             powershell.exe -NoLogo -OutputFormat Text -Command - 2>&1\"",
+        )
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .context("Failed to spawn pipe shell")?;
+    let pid = child.id();
+    let mut stdin = child.stdin.take().context("Pipe shell has no stdin")?;
+    let mut stdout = child.stdout.take().context("Pipe shell has no stdout")?;
+
+    output_pipe.write_all(b"Windows PowerShell (basic mode, Ctrl+C ends the session)\r\n")?;
+
+    // Not joined: it blocks on the input pipe until the service closes it or the process exits.
+    thread::spawn(move || {
+        let mut header = [0u8; MSG_HEADER_SIZE];
+        loop {
+            match read_exact_or_eof(&mut input_pipe, &mut header) {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(e) => {
+                    log::error!("Input pipe header read error: {}", e);
+                    break;
+                }
+            }
+            let len = u32::from_le_bytes([header[1], header[2], header[3], header[4]]) as usize;
+            if len > MAX_PAYLOAD_SIZE {
+                log::error!("Payload too large: {} bytes", len);
+                break;
+            }
+            let mut payload = vec![0u8; len];
+            match read_exact_or_eof(&mut input_pipe, &mut payload) {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(e) => {
+                    log::error!("Input pipe payload read error: {}", e);
+                    break;
+                }
+            }
+            if header[0] != MSG_TYPE_DATA {
+                continue;
+            }
+            if payload.contains(&0x03) {
+                if let Err(e) = Command::new("taskkill.exe")
+                    .args(["/T", "/F", "/PID", &pid.to_string()])
+                    .creation_flags(CREATE_NO_WINDOW.0)
+                    .status()
+                {
+                    log::error!("Failed to end pipe shell: {}", e);
+                }
+                break;
+            }
+            // A terminal sends `\r` for Enter; PowerShell reads lines from a pipe up to `\n`.
+            for b in payload.iter_mut().filter(|b| **b == b'\r') {
+                *b = b'\n';
+            }
+            if let Err(e) = stdin.write_all(&payload) {
+                log::error!("Pipe shell write error: {}", e);
+                break;
+            }
+        }
+    });
+
+    std::io::copy(&mut stdout, &mut output_pipe).context("Pipe shell output failed")?;
+    log::info!("Pipe shell exited: {:?}", child.wait());
     Ok(())
 }
 
