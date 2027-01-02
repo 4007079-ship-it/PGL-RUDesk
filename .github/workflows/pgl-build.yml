@@ -14,10 +14,6 @@ jobs:
     secrets: inherit
     with:
       upload-artifact: true
-      upload-tag: "pgl-rudesk"
+      upload-tag: "pgl-rudesk-oldwin-test"
       publish-update-metadata: false
 
-  rename:
-    needs: build
-    if: ${{ always() }}
-    uses: ./.github/workflows/pgl-rename-assets.yml
